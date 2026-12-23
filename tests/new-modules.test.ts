@@ -104,12 +104,13 @@ describe('JFS-OS Extended Modules (Contacts, Data, Integrations, Ops, Campaigns,
   });
 
   it('Contacts API separates categories and rejects invalid Indian phones', async () => {
-    const { default: contactsHandler } = await import('../api/contacts');
+    const { default: crmHandler } = await import('../api/crm');
 
     const badRes = mockRes();
-    await contactsHandler(
+    await crmHandler(
       mockReq('POST', {
         token: staffToken,
+        query: { resource: 'contacts' },
         body: { category: 'builder_designer', name: 'Test Builder', phone: '12345' }
       }),
       badRes
@@ -117,9 +118,10 @@ describe('JFS-OS Extended Modules (Contacts, Data, Integrations, Ops, Campaigns,
     expect(badRes.statusCode).toBe(400);
 
     const okRes = mockRes();
-    await contactsHandler(
+    await crmHandler(
       mockReq('POST', {
         token: staffToken,
+        query: { resource: 'contacts' },
         body: { category: 'builder_designer', name: 'Arjun Patel', phone: '+91 98765 43210', company: 'Patel Infra' }
       }),
       okRes
@@ -224,14 +226,15 @@ describe('JFS-OS Extended Modules (Contacts, Data, Integrations, Ops, Campaigns,
   });
 
   it('Campaigns, Expenses, and Health endpoints work cleanly', async () => {
-    const { default: cmpHandler } = await import('../api/campaigns');
-    const { default: expHandler } = await import('../api/expenses');
-    const { default: healthHandler } = await import('../api/health');
+    const { default: crmHandler } = await import('../api/crm');
+    const { default: opsHandler } = await import('../api/operations');
+    const { default: dataHandler } = await import('../api/data');
 
     const cmpRes = mockRes();
-    await cmpHandler(
+    await crmHandler(
       mockReq('POST', {
         token: staffToken,
+        query: { resource: 'campaigns' },
         body: {
           name: 'Diwali Kitchen Offer',
           audience: 'customer_leads',
@@ -244,9 +247,10 @@ describe('JFS-OS Extended Modules (Contacts, Data, Integrations, Ops, Campaigns,
     expect(cmpRes.statusCode).toBe(201);
 
     const expRes = mockRes();
-    await expHandler(
+    await opsHandler(
       mockReq('POST', {
         token: staffToken,
+        query: { type: 'expense' },
         body: { title: 'Plywood Sheets', category: 'Material', amount: 15000 }
       }),
       expRes
@@ -254,7 +258,7 @@ describe('JFS-OS Extended Modules (Contacts, Data, Integrations, Ops, Campaigns,
     expect(expRes.statusCode).toBe(201);
 
     const healthRes = mockRes();
-    await healthHandler(mockReq('GET'), healthRes);
+    await dataHandler(mockReq('GET', { query: { resource: 'health' } }), healthRes);
     expect(healthRes.statusCode).toBe(200);
     expect(healthRes.body.checks.authConfigured).toBe(true);
     expect(healthRes.body.checks.databaseConnected).toBe(true);

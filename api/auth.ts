@@ -3,20 +3,46 @@ import {
   isAuthConfigured,
   verifyCredentials,
   signSessionToken,
-  setSessionCookie
-} from '../lib/auth';
+  setSessionCookie,
+  clearSessionCookie,
+  getAuthenticatedUser
+} from './lib/auth';
 import {
   setCorsHeaders,
   parseJsonBody,
   getClientIp,
   checkRateLimit,
   sanitizeText
-} from '../lib/http';
+} from './lib/http';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  setCorsHeaders(req, res, { methods: 'POST, OPTIONS' });
-
+  setCorsHeaders(req, res, { methods: 'GET, POST, OPTIONS' });
   if (req.method === 'OPTIONS') return res.status(200).end();
+
+  const url = req.url || '';
+  const action =
+    (typeof req.query.action === 'string' && req.query.action) ||
+    (url.includes('/logout') ? 'logout' : url.includes('/me') ? 'me' : 'login');
+
+  if (action === 'me') {
+    if (req.method !== 'GET') return res.status(405).json({ success: false, error: 'Method not allowed' });
+    const configured = isAuthConfigured();
+    const user = configured ? getAuthenticatedUser(req) : null;
+    return res.status(200).json({
+      success: true,
+      configured,
+      authenticated: Boolean(user),
+      user: user ? { username: user.username, role: user.role, displayName: user.displayName } : null
+    });
+  }
+
+  if (action === 'logout') {
+    if (req.method !== 'POST') return res.status(405).json({ success: false, error: 'Method not allowed' });
+    clearSessionCookie(res);
+    return res.status(200).json({ success: true });
+  }
+
+  // Default: login
   if (req.method !== 'POST') return res.status(405).json({ success: false, error: 'Method not allowed' });
 
   if (!isAuthConfigured()) {
@@ -54,10 +80,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   return res.status(200).json({
     success: true,
-    user: {
-      username: user.username,
-      role: user.role,
-      displayName: user.displayName
-    }
+    user: { username: user.username, role: user.role, displayName: user.displayName }
   });
 }

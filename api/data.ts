@@ -3,9 +3,13 @@ import {
   insertWorkspaceRecord,
   listWorkspaceRecords,
   updateWorkspaceRecord,
-  isSupabaseConfigured
+  isSupabaseConfigured,
+  getSupabaseClient,
+  getSingleton,
+  WORKSPACE_TABLE
 } from './lib/supabase';
-import { requireAuth } from './lib/auth';
+import { isAuthConfigured, requireAuth } from './lib/auth';
+import { isPushConfigured } from './lib/push';
 import { logAuditEvent } from './lib/audit';
 import {
   setCorsHeaders,
@@ -27,11 +31,67 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   setCorsHeaders(req, res, { methods: 'GET, POST, OPTIONS' });
   if (req.method === 'OPTIONS') return res.status(200).end();
 
+  const url = req.url || '';
+  const resource =
+    (typeof req.query.resource === 'string' && req.query.resource) ||
+    (url.includes('/health') ? 'health' : url.includes('/audit') ? 'audit' : 'data');
+
+  if (resource === 'health') {
+    const authConfigured = isAuthConfigured();
+    const dbConfigured = isSupabaseConfigured();
+    const pushConfigured = isPushConfigured();
+    let dbConnected = false;
+    let dbError: string | null = null;
+
+    if (dbConfigured) {
+      try {
+        const sb = getSupabaseClient();
+        const { error } = await sb.from(WORKSPACE_TABLE).select('id').limit(1);
+        if (error) dbError = error.message;
+        else dbConnected = true;
+      } catch (err: any) {
+        dbError = err?.message || 'Database connection failed';
+      }
+    }
+
+    let aiConfigured = Boolean(process.env.GROQ_API_KEY);
+    if (!aiConfigured && dbConnected) {
+      try {
+        const integrations = await getSingleton<Record<string, any>>('integrations_config', {});
+        aiConfigured = Boolean(integrations?.groq?.apiKey);
+      } catch {}
+    }
+
+    return res.status(200).json({
+      success: true,
+      status: authConfigured && dbConfigured && dbConnected ? 'ok' : 'degraded',
+      checks: {
+        authConfigured,
+        databaseConfigured: dbConfigured,
+        databaseConnected: dbConnected,
+        databaseError: dbError,
+        pushConfigured,
+        aiConfigured
+      },
+      timestamp: new Date().toISOString()
+    });
+  }
+
   const user = requireAuth(req, res, ['admin', 'staff']);
   if (!user) return;
 
   if (!isSupabaseConfigured()) {
     return res.status(503).json({ success: false, error: 'Database not configured.' });
+  }
+
+  if (resource === 'audit') {
+    const limit = Math.min(500, Math.max(1, Number(req.query.limit) || 100));
+    const entityType = typeof req.query.entity_type === 'string' ? req.query.entity_type.trim() : '';
+    const logs = await listWorkspaceRecords('activity_log', limit);
+    const filtered = entityType
+      ? logs.filter((l) => l.entity_type === entityType || l.type === entityType)
+      : logs;
+    return res.status(200).json({ success: true, logs: filtered });
   }
 
   const action = typeof req.query.action === 'string' ? req.query.action.trim() : '';

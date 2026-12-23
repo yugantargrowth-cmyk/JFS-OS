@@ -3,6 +3,14 @@
   "outputDirectory": "dist",
   "framework": "vite",
   "rewrites": [
+    { "source": "/api/auth/login", "destination": "/api/auth?action=login" },
+    { "source": "/api/auth/logout", "destination": "/api/auth?action=logout" },
+    { "source": "/api/auth/me", "destination": "/api/auth?action=me" },
+    { "source": "/api/contacts", "destination": "/api/crm?resource=contacts" },
+    { "source": "/api/campaigns", "destination": "/api/crm?resource=campaigns" },
+    { "source": "/api/health", "destination": "/api/data?resource=health" },
+    { "source": "/api/audit", "destination": "/api/data?resource=audit" },
+    { "source": "/api/expenses", "destination": "/api/operations?type=expense" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }
   ]
 }
