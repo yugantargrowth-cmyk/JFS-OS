@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Sparkles, X, Send, Mic, MicOff, Plus, MessageSquare,
-  CheckCircle2, RefreshCw, Trash2
+  CheckCircle2, RefreshCw, Trash2, Volume2, VolumeX
 } from 'lucide-react';
 
 interface JuneMessage {
@@ -22,6 +22,10 @@ interface JuneWorkspaceProps {
   isOpen: boolean;
   onClose: () => void;
   onLeadModified?: () => void;
+  voiceEnabled?: boolean;
+  onToggleVoice?: (enabled: boolean) => void;
+  initialPrompt?: string | null;
+  onInitialPromptConsumed?: () => void;
 }
 
 const WELCOME_MESSAGE: JuneMessage = {
@@ -30,7 +34,15 @@ const WELCOME_MESSAGE: JuneMessage = {
   content: "Namaste! I'm June, your JFS Operations & Sales AI. I have live access to your leads, partners, invoices, and commissions.\n\nYou can ask me to search leads, update a stage (e.g. 'Move Rajesh to Site Visit'), check overdue follow-ups, or review invoice & commission status."
 };
 
-export default function JuneWorkspace({ isOpen, onClose, onLeadModified }: JuneWorkspaceProps) {
+export default function JuneWorkspace({
+  isOpen,
+  onClose,
+  onLeadModified,
+  voiceEnabled = false,
+  onToggleVoice,
+  initialPrompt,
+  onInitialPromptConsumed
+}: JuneWorkspaceProps) {
   const [conversationId, setConversationId] = useState<string>(() => `conv_${Date.now()}`);
   const [messages, setMessages] = useState<JuneMessage[]>([WELCOME_MESSAGE]);
   const [inputText, setInputText] = useState('');
@@ -55,11 +67,11 @@ export default function JuneWorkspace({ isOpen, onClose, onLeadModified }: JuneW
 
       rec.onresult = (event: any) => {
         const transcript = event.results[0][0].transcript;
+        setIsRecording(false);
         if (transcript) {
           setInputText(transcript);
-          sendMessage(transcript);
+          sendMessage(transcript, true);
         }
-        setIsRecording(false);
       };
 
       rec.onerror = () => setIsRecording(false);
@@ -126,8 +138,18 @@ export default function JuneWorkspace({ isOpen, onClose, onLeadModified }: JuneW
   useEffect(() => {
     if (isOpen) {
       loadConversations();
+    } else if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
     }
   }, [isOpen]);
+
+  useEffect(() => {
+    if (isOpen && initialPrompt && !isLoading) {
+      const prompt = initialPrompt;
+      onInitialPromptConsumed?.();
+      sendMessage(prompt, voiceEnabled);
+    }
+  }, [isOpen, initialPrompt]);
 
   function startNewChat() {
     const newId = `conv_${Date.now()}`;
@@ -172,7 +194,7 @@ export default function JuneWorkspace({ isOpen, onClose, onLeadModified }: JuneW
     }
   }
 
-  async function sendMessage(textToSend?: string) {
+  async function sendMessage(textToSend?: string, triggeredByVoice = false) {
     const query = (textToSend || inputText).trim();
     if (!query || isLoading) return;
 
@@ -216,7 +238,7 @@ export default function JuneWorkspace({ isOpen, onClose, onLeadModified }: JuneW
         onLeadModified?.();
       }
 
-      if (isRecording) {
+      if (voiceEnabled || triggeredByVoice) {
         speakText(data.reply);
       }
     } catch (err: any) {
@@ -252,6 +274,20 @@ export default function JuneWorkspace({ isOpen, onClose, onLeadModified }: JuneW
             </div>
           </div>
           <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+            <button
+              className="btn btn-secondary btn-sm"
+              onClick={() => {
+                const next = !voiceEnabled;
+                if (!next && 'speechSynthesis' in window) {
+                  window.speechSynthesis.cancel();
+                }
+                onToggleVoice?.(next);
+              }}
+              title={voiceEnabled ? 'Mute June voice replies' : 'Enable June verbal voice replies'}
+              style={{ color: voiceEnabled ? 'var(--accent-2)' : 'var(--muted)' }}
+            >
+              {voiceEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
+            </button>
             <button
               className="btn btn-secondary btn-sm"
               onClick={startNewChat}
@@ -333,6 +369,29 @@ export default function JuneWorkspace({ isOpen, onClose, onLeadModified }: JuneW
             messages.map((m) => (
               <div key={m.id} className={`june-msg-bubble ${m.role === 'user' ? 'june-msg-user' : 'june-msg-assistant'}`}>
                 <div style={{ whiteSpace: 'pre-wrap' }}>{m.content}</div>
+
+                {m.role === 'assistant' && (
+                  <div style={{ marginTop: '6px', display: 'flex', justifyContent: 'flex-end' }}>
+                    <button
+                      type="button"
+                      onClick={() => speakText(m.content)}
+                      title="Listen to this message"
+                      style={{
+                        background: 'transparent',
+                        border: 'none',
+                        color: 'var(--muted)',
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        fontSize: '11px',
+                        padding: '2px 4px'
+                      }}
+                    >
+                      <Volume2 size={12} /> Listen
+                    </button>
+                  </div>
+                )}
 
                 {m.actions && m.actions.length > 0 && (
                   <div style={{ marginTop: '8px', display: 'flex', flexWrap: 'wrap', gap: '4px' }}>

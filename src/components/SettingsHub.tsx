@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   Settings as SettingsIcon, Database, Sparkles, Globe, MessageSquare,
-  Bell, FileSpreadsheet, CheckCircle2, AlertCircle, RefreshCw, Save, BellRing, Download
+  Bell, FileSpreadsheet, CheckCircle2, AlertCircle, RefreshCw, Save, BellRing, Download, Volume2
 } from 'lucide-react';
 import { HubSettings } from '../lib/types';
 import { saveHubSettings } from '../lib/leadStore';
@@ -206,6 +206,63 @@ export default function SettingsHub({
               value={settings.defaultGstRate ?? 18}
               onChange={(e) => onSettingsChange(saveHubSettings({ defaultGstRate: Number(e.target.value) || 0 }))}
             />
+          </div>
+        </div>
+      </div>
+
+      {/* June AI Voice & Proactive Preferences */}
+      <div className="guide-box">
+        <strong style={{ color: 'var(--text)', fontSize: '14px', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '10px' }}>
+          <Sparkles size={15} style={{ color: 'var(--accent)' }} /> June AI — Voice & Proactive Assistant
+        </strong>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', cursor: 'pointer', fontSize: '13px' }}>
+            <div>
+              <strong style={{ display: 'block' }}>Verbal Voice Replies (Text-to-Speech)</strong>
+              <span style={{ fontSize: '12px', color: 'var(--muted)' }}>
+                June automatically speaks her answers aloud using your device voice when replying.
+              </span>
+            </div>
+            <input
+              type="checkbox"
+              checked={Boolean(settings.juneVoiceEnabled)}
+              onChange={(e) => onSettingsChange(saveHubSettings({ juneVoiceEnabled: e.target.checked }))}
+              style={{ width: '18px', height: '18px', accentColor: 'var(--accent-2)' }}
+            />
+          </label>
+
+          <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', cursor: 'pointer', fontSize: '13px' }}>
+            <div>
+              <strong style={{ display: 'block' }}>Proactive June Mode</strong>
+              <span style={{ fontSize: '12px', color: 'var(--muted)' }}>
+                June proactively monitors overdue follow-ups, due-today actions, and new leads to alert you with a briefing.
+              </span>
+            </div>
+            <input
+              type="checkbox"
+              checked={Boolean(settings.juneProactiveEnabled)}
+              onChange={(e) => onSettingsChange(saveHubSettings({ juneProactiveEnabled: e.target.checked }))}
+              style={{ width: '18px', height: '18px', accentColor: 'var(--accent-2)' }}
+            />
+          </label>
+
+          <div style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => {
+                if ('speechSynthesis' in window) {
+                  window.speechSynthesis.cancel();
+                  const u = new SpeechSynthesisUtterance('Namaste! June voice is active and ready to assist Jangid Furniture Studio.');
+                  u.lang = 'en-IN';
+                  window.speechSynthesis.speak(u);
+                } else {
+                  alert('Speech synthesis is not supported in this browser.');
+                }
+              }}
+            >
+              <Volume2 size={13} /> Test June Voice
+            </button>
           </div>
         </div>
       </div>

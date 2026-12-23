@@ -55,6 +55,9 @@ export default function App() {
 
   // June AI workspace state
   const [isJuneOpen, setIsJuneOpen] = useState(false);
+  const [juneBriefingPrompt, setJuneBriefingPrompt] = useState<string | null>(null);
+  const [proactiveDismissed, setProactiveDismissed] = useState(false);
+  const [proactiveSpoken, setProactiveSpoken] = useState(false);
 
   // Modals state
   const [editingLead, setEditingLead] = useState<Lead | null>(null);
@@ -82,6 +85,23 @@ export default function App() {
 
   const summary = useMemo(() => calculateSummary(leads), [leads]);
   const today = getTodayDateString();
+
+  // Proactive June voice alert (once per session when both Proactive & Voice are enabled)
+  useEffect(() => {
+    if (!currentUser || !settings.juneProactiveEnabled || !settings.juneVoiceEnabled || proactiveSpoken || proactiveDismissed) {
+      return;
+    }
+    const urgentCount = summary.overdueFollowUps + summary.todayFollowUps;
+    if (urgentCount > 0 || summary.newLeads > 0) {
+      setProactiveSpoken(true);
+      if ('speechSynthesis' in window) {
+        const msg = `Namaste ${currentUser.displayName.split(' ')[0]}! June here. You have ${summary.overdueFollowUps} overdue follow-ups, ${summary.todayFollowUps} due today, and ${summary.newLeads} new enquiries.`;
+        const utterance = new SpeechSynthesisUtterance(msg);
+        utterance.lang = 'en-IN';
+        window.speechSynthesis.speak(utterance);
+      }
+    }
+  }, [currentUser, settings.juneProactiveEnabled, settings.juneVoiceEnabled, summary.overdueFollowUps, summary.todayFollowUps, summary.newLeads, proactiveSpoken, proactiveDismissed]);
 
   // Check authentication on mount
   useEffect(() => {
@@ -440,6 +460,42 @@ export default function App() {
           </div>
         )}
 
+        {settings.juneProactiveEnabled && !proactiveDismissed && (summary.overdueFollowUps + summary.todayFollowUps + summary.newLeads > 0) && (
+          <div style={{
+            padding: '10px 14px',
+            borderRadius: '10px',
+            background: 'rgba(224, 123, 57, 0.12)',
+            border: '1px solid rgba(224, 123, 57, 0.45)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '10px',
+            marginBottom: '12px'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13px' }}>
+              <Sparkles size={16} style={{ color: 'var(--accent)', flexShrink: 0 }} />
+              <span>
+                <strong>June Proactive Alert:</strong> {summary.overdueFollowUps} overdue, {summary.todayFollowUps} due today, {summary.newLeads} new enquiries.
+              </span>
+            </div>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <button
+                className="btn btn-primary btn-sm"
+                onClick={() => {
+                  setJuneBriefingPrompt('Give me a concise priority briefing of today’s follow-ups, overdue leads, and new enquiries.');
+                  setIsJuneOpen(true);
+                }}
+              >
+                <Sparkles size={13} /> Open June Briefing
+              </button>
+              <button className="btn btn-secondary btn-sm" onClick={() => setProactiveDismissed(true)}>
+                Dismiss
+              </button>
+            </div>
+          </div>
+        )}
+
         {activeModule === 'dashboard' ? (
           <DashboardModule leads={leads} user={currentUser} onNavigate={setActiveModule} />
         ) : activeModule === 'contacts' ? (
@@ -762,6 +818,10 @@ export default function App() {
         isOpen={isJuneOpen}
         onClose={() => setIsJuneOpen(false)}
         onLeadModified={refreshLeadsFromServer}
+        voiceEnabled={Boolean(settings.juneVoiceEnabled)}
+        onToggleVoice={(enabled) => setSettings(saveHubSettings({ juneVoiceEnabled: enabled }))}
+        initialPrompt={juneBriefingPrompt}
+        onInitialPromptConsumed={() => setJuneBriefingPrompt(null)}
       />
 
       {/* ADD LEAD MODAL */}

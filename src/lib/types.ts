@@ -62,6 +62,8 @@ export interface HubSettings {
   defaultGstRate?: number;
   lastSyncedAt?: string;
   pushNotificationsEnabled?: boolean;
+  juneVoiceEnabled?: boolean;
+  juneProactiveEnabled?: boolean;
 }
 
 export type PartnerType =
