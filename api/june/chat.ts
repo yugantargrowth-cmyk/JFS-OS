@@ -8,12 +8,8 @@ import {
   isSupabaseConfigured
 } from '../lib/supabase';
 
-function setCorsHeaders(req: VercelRequest, res: VercelResponse) {
-  const origin = req.headers.origin || '*';
-  res.setHeader('Access-Control-Allow-Origin', origin);
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-}
+import { requireAuth } from '../lib/auth';
+import { setCorsHeaders, parseJsonBody, checkRateLimit, sanitizeText } from '../lib/http';
 
 const DEFAULT_JFS_KNOWLEDGE = {
   business_name: 'Jangid Furniture Studio',
@@ -169,6 +165,47 @@ const JUNE_TOOLS = [
           partner_name: { type: 'string', description: 'Partner Name' }
         },
         required: ['lead_id', 'partner_name']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'get_invoices',
+      description: 'Retrieve saved invoices, payment status, and outstanding balances from the database.',
+      parameters: {
+        type: 'object',
+        properties: {
+          query: { type: 'string', description: 'Optional customer name or invoice number filter' },
+          status: { type: 'string', enum: ['unpaid', 'partial', 'paid', 'overdue', 'cancelled'], description: 'Optional status filter' }
+        }
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'get_commissions',
+      description: 'Retrieve partner commission records, calculation basis, and approval/payment status.',
+      parameters: {
+        type: 'object',
+        properties: {
+          partner_name: { type: 'string', description: 'Optional partner name filter' },
+          status: { type: 'string', enum: ['pending', 'approved', 'paid', 'disputed', 'cancelled'], description: 'Optional status filter' }
+        }
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'get_referrals',
+      description: 'List partner-referred leads and their conversion status.',
+      parameters: {
+        type: 'object',
+        properties: {
+          partner_name: { type: 'string', description: 'Optional partner name filter' }
+        }
       }
     }
   }
@@ -401,29 +438,123 @@ async function executeToolCall(toolName: string, args: any, user: string): Promi
     return { success: true, lead_id: args.lead_id, partner_name: args.partner_name };
   }
 
+  if (toolName === 'get_invoices') {
+    const invoices = await listWorkspaceRecords('invoices', 200);
+    const q = (args.query || '').toLowerCase().trim();
+    const st = (args.status || '').toLowerCase().trim();
+    const filtered = invoices.filter((inv) => {
+      if (st && String(inv.status || '').toLowerCase() !== st) return false;
+      if (q) {
+        const matchNum = String(inv.invoice_number || '').toLowerCase().includes(q);
+        const matchName = String(inv.customer_name || '').toLowerCase().includes(q);
+        return matchNum || matchName;
+      }
+      return true;
+    });
+    return {
+      count: filtered.length,
+      invoices: filtered.slice(0, 25).map((inv) => ({
+        id: inv.id,
+        invoice_number: inv.invoice_number,
+        customer_name: inv.customer_name,
+        invoice_date: inv.invoice_date,
+        due_date: inv.due_date,
+        subtotal: inv.subtotal,
+        tax_amount: inv.tax_amount,
+        total_amount: inv.total_amount,
+        paid_amount: inv.paid_amount,
+        outstanding_balance: inv.outstanding_balance,
+        status: inv.status
+      }))
+    };
+  }
+
+  if (toolName === 'get_commissions') {
+    const commissions = await listWorkspaceRecords('commissions', 200);
+    const pName = (args.partner_name || '').toLowerCase().trim();
+    const st = (args.status || '').toLowerCase().trim();
+    const filtered = commissions.filter((c) => {
+      if (st && String(c.status || '').toLowerCase() !== st) return false;
+      if (pName && !String(c.partner_name || '').toLowerCase().includes(pName)) return false;
+      return true;
+    });
+    return {
+      count: filtered.length,
+      commissions: filtered.slice(0, 25).map((c) => ({
+        id: c.id,
+        partner_name: c.partner_name,
+        customer_name: c.customer_name,
+        invoice_number: c.invoice_number,
+        commission_type: c.commission_type,
+        sale_value: c.sale_value,
+        eligible_cost: c.eligible_cost,
+        eligible_profit: c.eligible_profit,
+        calculated_amount: c.calculated_amount,
+        final_amount: c.final_amount,
+        status: c.status
+      }))
+    };
+  }
+
+  if (toolName === 'get_referrals') {
+    const leads = await listWorkspaceRecords('leads', 500);
+    const pName = (args.partner_name || '').toLowerCase().trim();
+    const referred = leads.filter((l) => {
+      if (!l.partner_id && !l.partner_name) return false;
+      if (pName && !String(l.partner_name || '').toLowerCase().includes(pName)) return false;
+      return true;
+    });
+    return {
+      count: referred.length,
+      referrals: referred.slice(0, 30).map((l) => ({
+        lead_id: l.id,
+        customer_name: l.customer_name,
+        phone: l.phone,
+        stage: l.stage,
+        quote_amount: l.quote_amount,
+        partner_id: l.partner_id,
+        partner_name: l.partner_name
+      }))
+    };
+  }
+
   return { error: `Unknown tool: ${toolName}` };
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  setCorsHeaders(req, res);
+  setCorsHeaders(req, res, { methods: 'GET, POST, OPTIONS' });
 
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
+  const authUser = requireAuth(req, res, ['admin', 'staff']);
+  if (!authUser) return;
+
+  const rate = checkRateLimit(`june:${authUser.username}`, 30, 5 * 60 * 1000);
+  if (!rate.allowed) {
+    res.setHeader('Retry-After', String(rate.retryAfterSeconds));
+    return res.status(429).json({
+      error: `Rate limit reached. Please wait ${rate.retryAfterSeconds} seconds before sending another message.`
+    });
+  }
+
   try {
-    const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
-    const message = (body.message || '').trim();
-    const conversationId = body.conversation_id || `conv_${Date.now()}`;
-    const user = body.user || 'Owner';
+    const body = parseJsonBody(req);
+    const message = sanitizeText(body.message, 2000);
+    const conversationId = sanitizeText(body.conversation_id, 100) || `conv_${Date.now()}`;
+    const user = authUser.displayName;
 
     if (!message) {
       return res.status(400).json({ error: 'Message cannot be empty.' });
     }
 
-    const apiKey = process.env.GROQ_API_KEY;
+    const integrationsCfg = isSupabaseConfigured()
+      ? await getSingleton<Record<string, any>>('integrations_config', {})
+      : {};
+    const apiKey = process.env.GROQ_API_KEY || integrationsCfg?.groq?.apiKey || '';
     if (!apiKey) {
       return res.status(503).json({
-        error: 'Groq API Key is not configured on the server. Please add GROQ_API_KEY in Vercel environment variables.'
+        error: 'Groq API Key is not configured. Add GROQ_API_KEY in Vercel or in Integration Settings.'
       });
     }
 
@@ -448,12 +579,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 Your role is to help the business owner manage incoming inquiries, track quotations, schedule site visits, and push leads through the sales pipeline.
 
 KEY DIRECTIVES:
-1. TRUTHFUL & ACCURATE: Never fabricate data. Distinguish retrieved database facts from assumptions. If data is missing or unretrieved, say so explicitly.
-2. AMBIGUITY SAFETY: When asked to update, move, or modify a lead (e.g. "move Ramesh to Site Visit"):
+1. TRUTHFUL & ACCURATE: Never fabricate data, profit figures, invoices, or payment records. Distinguish retrieved database facts from assumptions and explain calculation sources (e.g., subtotal, GST, payments, or commission basis). If data is missing or unretrieved, say so explicitly.
+2. AMBIGUITY & MUTATION SAFETY: When asked to update, move, or modify a lead (e.g. "move Ramesh to Site Visit"):
    - Call 'search_leads' first.
-   - If MULTIPLE leads match (e.g. 2 different Ramesh records), DO NOT guess. List all matching leads with their phone/area/stage and ask the user to clarify which one they want to update.
-   - If exactly ONE lead matches unambiguously, execute the action immediately using the appropriate tool.
+   - If MULTIPLE leads match, DO NOT guess. List all matching leads with their phone/area/stage and ask the user to clarify.
+   - Never claim an invoice or payment is completed unless confirmed by a saved database record from 'get_invoices' or 'get_commissions'.
+   - For sensitive financial actions (creating/cancelling invoices, approving/paying commissions), inform the user to complete them in the Invoices or Commissions module with appropriate authorization.
 3. CONCISE & OPERATIONAL: Keep responses clear, business-like, and professional. Confirm actions with exact details of what changed.
+4. CURRENT USER: ${authUser.displayName} (Role: ${authUser.role}).
 4. JFS KNOWLEDGE:
    - Business: ${knowledge.business_name} (Founded ${knowledge.founded})
    - Location: ${knowledge.location} | Phone: ${knowledge.phone}
@@ -475,8 +608,8 @@ KEY DIRECTIVES:
 
     messagesPayload.push({ role: 'user', content: message });
 
-    // Call Groq API with gpt-oss-120b (or fallback model)
-    const primaryModel = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
+    // Call Groq API with configured model (or fallback model)
+    const primaryModel = integrationsCfg?.groq?.model || process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
     const fallbackModel = 'llama-3.3-70b-versatile';
 
     let groqRes = await fetch('https://api.groq.com/openai/v1/chat/completions', {

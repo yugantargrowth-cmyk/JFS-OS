@@ -1,4 +1,4 @@
-import { Lead, LeadStage, HubSettings } from './types';
+import { Lead, HubSettings } from './types';
 
 const LEADS_STORAGE_KEY = 'jfs_leads_v2';
 const SETTINGS_STORAGE_KEY = 'jfs_hub_settings_v2';
@@ -23,247 +23,214 @@ export function getOffsetDateString(daysOffset: number): string {
 const DEFAULT_SETTINGS: HubSettings = {
   businessName: 'Jangid Furniture Studio',
   ownerPhone: '+919714461172',
+  businessAddress: 'Ahmedabad, Gujarat, India',
+  businessEmail: 'jangidfurniturestudio@gmail.com',
+  defaultGstRate: 18,
   pushNotificationsEnabled: false
 };
-
-const INITIAL_SAMPLE_LEADS: Lead[] = [
-  {
-    id: 'lead-001',
-    customer_name: 'Rajesh Shah',
-    phone: '9825012345',
-    email: 'rajesh.shah@gmail.com',
-    city_area: 'Satellite, Ahmedabad',
-    service: 'Modular Kitchen',
-    budget: '₹2.5L - ₹3.5L',
-    source: 'Website Lead',
-    stage: 'Follow-up',
-    next_action: 'Call to review 3D layout options and final finish selection',
-    next_follow_up_date: getTodayDateString(),
-    quote_amount: 285000,
-    site_visit_date: getOffsetDateString(-3),
-    notes: 'Acrylic finish L-shaped modular kitchen with Hafele soft-close fittings.',
-    created_at: getOffsetDateString(-5),
-    updated_at: getTodayDateString()
-  },
-  {
-    id: 'lead-002',
-    customer_name: 'Dr. Amit Patel',
-    phone: '9898034567',
-    city_area: 'Bodakdev, Ahmedabad',
-    service: 'Wardrobes & Storage',
-    budget: '₹1.8L - ₹2.2L',
-    source: 'Referral',
-    stage: 'Site Visit',
-    next_action: 'Site visit for master bedroom wardrobe laser measurements at 4:30 PM',
-    next_follow_up_date: getTodayDateString(),
-    site_visit_date: getTodayDateString(),
-    notes: 'Floor-to-ceiling sliding wardrobe with bronze tinted mirror panels.',
-    created_at: getOffsetDateString(-2),
-    updated_at: getTodayDateString()
-  },
-  {
-    id: 'lead-003',
-    customer_name: 'Harsh Vardhan',
-    phone: '9724089012',
-    city_area: 'Prahladnagar, Ahmedabad',
-    service: 'Aluminium & Glass Partitions',
-    budget: '₹4.0L - ₹5.0L',
-    source: 'Website Lead',
-    stage: 'Quotation',
-    next_action: 'Send revised formal PDF quotation with 10mm toughened glass specs',
-    next_follow_up_date: getOffsetDateString(1),
-    quote_amount: 420000,
-    site_visit_date: getOffsetDateString(-2),
-    notes: 'Corporate cabin partitions with slim black aluminium profile frames.',
-    created_at: getOffsetDateString(-4),
-    updated_at: getOffsetDateString(-1)
-  },
-  {
-    id: 'lead-004',
-    customer_name: 'Neha Mehta',
-    phone: '9879567890',
-    city_area: 'Bopal, Ahmedabad',
-    service: 'Modular Kitchen',
-    budget: '₹2.0L - ₹2.5L',
-    source: 'Website Lead',
-    stage: 'Lead',
-    next_action: 'First introductory call to understand requirements and offer site visit',
-    next_follow_up_date: getOffsetDateString(-1),
-    notes: 'Parallel kitchen enquiry from website. Preferred afternoon call.',
-    created_at: getOffsetDateString(-2),
-    updated_at: getOffsetDateString(-1)
-  },
-  {
-    id: 'lead-005',
-    customer_name: 'Manish Panchal',
-    phone: '9426055443',
-    city_area: 'Navrangpura, Ahmedabad',
-    service: 'Office & Showroom Furniture',
-    budget: '₹5.5L',
-    source: 'Phone Call',
-    stage: 'WON',
-    next_action: 'Order confirmed with 40% advance; start factory plywood cutting',
-    next_follow_up_date: getOffsetDateString(3),
-    quote_amount: 550000,
-    site_visit_date: getOffsetDateString(-10),
-    notes: '12 workstations + MD cabin desk + storage credenzas. Teak veneer finish.',
-    created_at: getOffsetDateString(-12),
-    updated_at: getOffsetDateString(-2)
-  },
-  {
-    id: 'lead-006',
-    customer_name: 'Kiran Desai',
-    phone: '9824411223',
-    city_area: 'Thaltej, Ahmedabad',
-    service: 'PVC Cabinets & Panels',
-    budget: '₹90,000',
-    source: 'WhatsApp',
-    stage: 'Negotiation',
-    next_action: 'Negotiate final price including waterproof hardware warranty',
-    next_follow_up_date: getTodayDateString(),
-    quote_amount: 95000,
-    site_visit_date: getOffsetDateString(-4),
-    notes: '2 bathroom vanities and utility area moisture-proof PVC cabinets.',
-    created_at: getOffsetDateString(-6),
-    updated_at: getOffsetDateString(-1)
-  }
-];
 
 export function getLeads(): Lead[] {
   try {
     const raw = localStorage.getItem(LEADS_STORAGE_KEY);
-    if (!raw) {
-      localStorage.setItem(LEADS_STORAGE_KEY, JSON.stringify(INITIAL_SAMPLE_LEADS));
-      return INITIAL_SAMPLE_LEADS;
-    }
+    if (!raw) return [];
     const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed) || parsed.length === 0) {
-      localStorage.setItem(LEADS_STORAGE_KEY, JSON.stringify(INITIAL_SAMPLE_LEADS));
-      return INITIAL_SAMPLE_LEADS;
-    }
-    return parsed;
+    return Array.isArray(parsed) ? parsed : [];
   } catch (e) {
     console.error('Error reading leads from storage:', e);
-    return INITIAL_SAMPLE_LEADS;
+    return [];
   }
 }
 
-export function saveLead(leadData: Partial<Lead> & { customer_name: string; phone: string }): Lead {
-  const currentLeads = getLeads();
-  const now = new Date().toISOString();
+export function setLeadsCache(leads: Lead[]): void {
+  try {
+    localStorage.setItem(LEADS_STORAGE_KEY, JSON.stringify(leads));
+  } catch (e) {
+    console.error('Error writing leads cache:', e);
+  }
+}
 
-  if (leadData.id) {
-    // Update existing
-    const index = currentLeads.findIndex((l) => l.id === leadData.id);
-    if (index !== -1) {
-      const updated: Lead = {
-        ...currentLeads[index],
-        ...leadData,
-        updated_at: now
-      };
-      currentLeads[index] = updated;
-      localStorage.setItem(LEADS_STORAGE_KEY, JSON.stringify(currentLeads));
-      return updated;
+/**
+ * Pure merge helper: server records are authoritative.
+ * Only keeps a local record over a server record if it has never been synced
+ * (i.e. absent from server) or if local `updated_at` is strictly newer than server `updated_at`.
+ */
+export function mergeServerAndLocalLeads(serverLeads: Lead[], localLeads: Lead[]): Lead[] {
+  const localMap = new Map<string, Lead>();
+  for (const l of localLeads) {
+    localMap.set(l.id, l);
+  }
+
+  const mergedList: Lead[] = [];
+  const seenIds = new Set<string>();
+
+  for (const serverLead of serverLeads) {
+    const cleanP = (serverLead.phone || '').replace(/[^0-9]/g, '').slice(-10);
+    const localMatch = localMap.get(serverLead.id);
+    const serverTime = new Date(serverLead.updated_at || serverLead.created_at || 0).getTime();
+    const localTime = localMatch ? new Date(localMatch.updated_at || localMatch.created_at || 0).getTime() : 0;
+
+    // Server is authoritative whenever server timestamp >= local timestamp
+    const useLocal = Boolean(localMatch && localTime > serverTime);
+    const chosen = useLocal && localMatch ? localMatch : serverLead;
+
+    mergedList.push({
+      ...chosen,
+      id: serverLead.id,
+      customer_name: chosen.customer_name || 'Customer',
+      phone: cleanP || chosen.phone || '',
+      city_area: chosen.city_area || 'Ahmedabad',
+      service: chosen.service || 'Modular Kitchen',
+      source: chosen.source || 'Website Lead',
+      stage: chosen.stage || 'Lead',
+      next_action: chosen.next_action || 'Review lead',
+      next_follow_up_date: chosen.next_follow_up_date || getTodayDateString(),
+      created_at: serverLead.created_at || chosen.created_at || new Date().toISOString(),
+      updated_at: chosen.updated_at || serverLead.updated_at || new Date().toISOString()
+    });
+    seenIds.add(serverLead.id);
+  }
+
+  // Preserve purely local unsynced leads (e.g. created offline)
+  for (const localLead of localLeads) {
+    if (!seenIds.has(localLead.id)) {
+      mergedList.push(localLead);
     }
   }
 
-  // Create new
+  return mergedList.sort(
+    (a, b) => new Date(b.updated_at || b.created_at).getTime() - new Date(a.updated_at || a.created_at).getTime()
+  );
+}
+
+export async function saveLead(
+  leadData: Partial<Lead> & { customer_name: string; phone: string }
+): Promise<{ lead: Lead; synced: boolean; error?: string }> {
+  const currentLeads = getLeads();
+  const now = new Date().toISOString();
+  const isUpdate = Boolean(leadData.id && currentLeads.some((l) => l.id === leadData.id));
+
+  if (isUpdate && leadData.id) {
+    const existing = currentLeads.find((l) => l.id === leadData.id)!;
+    const updatedLocal: Lead = {
+      ...existing,
+      ...leadData,
+      updated_at: now
+    };
+
+    try {
+      const res = await fetch('/api/leads', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          ...leadData,
+          id: existing.id,
+          expected_updated_at: existing.updated_at
+        })
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        if (res.status === 409 && data.serverLead) {
+          // Server has a newer version (e.g. updated by June AI); refresh cache with serverLead
+          const refreshed = currentLeads.map((l) => (l.id === existing.id ? data.serverLead : l));
+          setLeadsCache(refreshed);
+          return { lead: data.serverLead, synced: false, error: data.error };
+        }
+        return { lead: existing, synced: false, error: data.error || `Server error (${res.status})` };
+      }
+
+      const savedLead: Lead = data.lead || updatedLocal;
+      const nextList = currentLeads.map((l) => (l.id === savedLead.id ? savedLead : l));
+      setLeadsCache(nextList);
+      return { lead: savedLead, synced: true };
+    } catch (err: any) {
+      return { lead: existing, synced: false, error: err.message || 'Network error updating lead' };
+    }
+  }
+
+  // Create new lead
   const cleanPhone = leadData.phone.replace(/[^0-9]/g, '').slice(-10);
   const newLead: Lead = {
-    id: 'lead-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6),
+    id: leadData.id || `lead-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
     customer_name: leadData.customer_name.trim(),
     phone: cleanPhone || leadData.phone.trim(),
     email: leadData.email ? leadData.email.trim() : '',
     city_area: leadData.city_area ? leadData.city_area.trim() : 'Ahmedabad',
     service: leadData.service || 'Modular Kitchen',
     budget: leadData.budget || '',
-    source: leadData.source || 'Direct',
+    source: leadData.source || 'Phone Call',
     stage: leadData.stage || 'Lead',
     next_action: leadData.next_action || 'Initial phone call to qualify requirement',
     next_follow_up_date: leadData.next_follow_up_date || getTodayDateString(),
     quote_amount: leadData.quote_amount ? Number(leadData.quote_amount) : undefined,
     site_visit_date: leadData.site_visit_date || '',
     notes: leadData.notes || '',
+    assigned_to: leadData.assigned_to || '',
+    partner_id: leadData.partner_id || '',
+    partner_name: leadData.partner_name || '',
+    billing_address: leadData.billing_address || '',
+    gstin: leadData.gstin || '',
     created_at: now,
     updated_at: now
   };
 
-  const updatedLeads = [newLead, ...currentLeads];
-  localStorage.setItem(LEADS_STORAGE_KEY, JSON.stringify(updatedLeads));
-
-  // Asynchronously broadcast to backend /api/leads if available
-  fetch('/api/leads', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(newLead)
-  }).catch(() => {});
-
-  return newLead;
+  try {
+    const res = await fetch('/api/leads', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify(newLead)
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.success) {
+      return { lead: newLead, synced: false, error: data.error || `Server error (${res.status})` };
+    }
+    const savedLead: Lead = data.lead || newLead;
+    const deduped = currentLeads.filter((l) => l.id !== savedLead.id);
+    setLeadsCache([savedLead, ...deduped]);
+    return { lead: savedLead, synced: true };
+  } catch (err: any) {
+    return { lead: newLead, synced: false, error: err.message || 'Network error saving lead' };
+  }
 }
 
-export function deleteLead(leadId: string): void {
-  const currentLeads = getLeads();
-  const filtered = currentLeads.filter((l) => l.id !== leadId);
-  localStorage.setItem(LEADS_STORAGE_KEY, JSON.stringify(filtered));
+export async function deleteLead(leadId: string): Promise<{ success: boolean; error?: string }> {
+  try {
+    const res = await fetch(`/api/leads?id=${encodeURIComponent(leadId)}`, {
+      method: 'DELETE',
+      credentials: 'include'
+    });
+    const data = await res.json().catch(() => ({}));
+
+    if (!res.ok && res.status !== 404) {
+      return { success: false, error: data.error || `Delete failed (${res.status})` };
+    }
+
+    const currentLeads = getLeads();
+    setLeadsCache(currentLeads.filter((l) => l.id !== leadId));
+    return { success: true };
+  } catch (err: any) {
+    return { success: false, error: err.message || 'Network error deleting lead' };
+  }
 }
 
-// Non-destructive live fetch from server API
+// Authoritative live fetch from server API
 export async function fetchLiveLeads(): Promise<{ success: boolean; count: number; error?: string }> {
   try {
-    const res = await fetch('/api/leads');
+    const res = await fetch('/api/leads', { credentials: 'include' });
+    const contentType = res.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      return { success: false, count: 0, error: 'API returned non-JSON response' };
+    }
     if (!res.ok) {
-      return { success: false, count: 0, error: `Server responded with status ${res.status}` };
+      const errData = await res.json().catch(() => ({}));
+      return { success: false, count: 0, error: errData.error || `Server responded with status ${res.status}` };
     }
     const data = await res.json();
-    if (data.success && Array.isArray(data.leads) && data.leads.length > 0) {
-      const currentLeads = getLeads();
-      const existingMap = new Map<string, Lead>();
-
-      // Index current leads by ID and clean phone
-      currentLeads.forEach((l) => {
-        existingMap.set(l.id, l);
-        const cleanP = l.phone.replace(/[^0-9]/g, '').slice(-10);
-        if (cleanP) existingMap.set(`phone_${cleanP}`, l);
-      });
-
-      // Non-destructively merge: server records override base fields, but local notes / stage progression preserved
-      const mergedList: Lead[] = [];
-      const seenIds = new Set<string>();
-
-      for (const serverLead of data.leads) {
-        const cleanP = (serverLead.phone || '').replace(/[^0-9]/g, '').slice(-10);
-        const localMatch = existingMap.get(serverLead.id) || (cleanP ? existingMap.get(`phone_${cleanP}`) : null);
-
-        const merged: Lead = {
-          ...serverLead,
-          id: serverLead.id,
-          customer_name: serverLead.customer_name || localMatch?.customer_name || 'Customer',
-          phone: cleanP || serverLead.phone || localMatch?.phone || '',
-          stage: localMatch?.stage || serverLead.stage || 'Lead',
-          next_action: localMatch?.next_action || serverLead.next_action || 'Review lead',
-          next_follow_up_date: localMatch?.next_follow_up_date || serverLead.next_follow_up_date || getTodayDateString(),
-          quote_amount: localMatch?.quote_amount ?? serverLead.quote_amount,
-          site_visit_date: localMatch?.site_visit_date || serverLead.site_visit_date || '',
-          notes: localMatch?.notes || serverLead.notes || '',
-          city_area: serverLead.city_area || localMatch?.city_area || 'Ahmedabad',
-          service: serverLead.service || localMatch?.service || 'Modular Kitchen',
-          source: serverLead.source || localMatch?.source || 'Website Lead',
-          created_at: serverLead.created_at || localMatch?.created_at || new Date().toISOString(),
-          updated_at: serverLead.updated_at || localMatch?.updated_at || new Date().toISOString()
-        };
-
-        mergedList.push(merged);
-        seenIds.add(merged.id);
-      }
-
-      // Preserve any purely local leads that haven't synced yet
-      for (const localLead of currentLeads) {
-        if (!seenIds.has(localLead.id)) {
-          mergedList.push(localLead);
-        }
-      }
-
-      localStorage.setItem(LEADS_STORAGE_KEY, JSON.stringify(mergedList));
+    if (data.success && Array.isArray(data.leads)) {
+      const mergedList = mergeServerAndLocalLeads(data.leads, getLeads());
+      setLeadsCache(mergedList);
       saveHubSettings({ lastSyncedAt: new Date().toISOString() });
       return { success: true, count: mergedList.length };
     }
@@ -316,7 +283,6 @@ export function calculateSummary(leads: Lead[]): HubSummary {
   let wonRevenue = 0;
 
   for (const lead of leads) {
-    // Aligns with filter tabs: New Leads includes 'Lead' and 'Contact'
     if (lead.stage === 'Lead' || lead.stage === 'Contact') newLeads++;
     if (lead.stage === 'Site Visit') siteVisits++;
     if (lead.stage === 'Quotation' || lead.stage === 'Follow-up' || lead.stage === 'Negotiation') {
@@ -331,7 +297,6 @@ export function calculateSummary(leads: Lead[]): HubSummary {
       lostLeads++;
     }
 
-    // Active leads follow-up status
     if (lead.stage !== 'WON' && lead.stage !== 'Lost' && lead.stage !== 'Referral') {
       const fDate = lead.next_follow_up_date;
       if (fDate) {
@@ -348,7 +313,6 @@ export function calculateSummary(leads: Lead[]): HubSummary {
     totalLeads: leads.length,
     newLeads,
     todayFollowUps,
-    todayFollowUpsVal: todayFollowUps,
     overdueFollowUps,
     siteVisits,
     quotations,
@@ -356,7 +320,7 @@ export function calculateSummary(leads: Lead[]): HubSummary {
     lostLeads,
     quotationPipelineValue,
     wonRevenue
-  } as any;
+  };
 }
 
 export function exportLeadsToCsv(leads: Lead[]): string {
@@ -370,6 +334,8 @@ export function exportLeadsToCsv(leads: Lead[]): string {
     'Budget',
     'Source',
     'Stage',
+    'Assigned To',
+    'Partner',
     'Next Action',
     'Next Follow-up Date',
     'Quote Amount',
@@ -388,6 +354,8 @@ export function exportLeadsToCsv(leads: Lead[]): string {
     `"${(l.budget || '').replace(/"/g, '""')}"`,
     `"${(l.source || '').replace(/"/g, '""')}"`,
     `"${l.stage}"`,
+    `"${(l.assigned_to || '').replace(/"/g, '""')}"`,
+    `"${(l.partner_name || '').replace(/"/g, '""')}"`,
     `"${(l.next_action || '').replace(/"/g, '""')}"`,
     `"${l.next_follow_up_date || ''}"`,
     l.quote_amount || '',
@@ -399,7 +367,6 @@ export function exportLeadsToCsv(leads: Lead[]): string {
   return [headers.join(','), ...rows.map((r) => r.join(','))].join('\r\n');
 }
 
-// Convert urlBase64 to Uint8Array for VAPID subscription
 function urlBase64ToUint8Array(base64String: string) {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
   const base64 = (base64String + padding).replace(/\-/g, '+').replace(/_/g, '/');
@@ -411,7 +378,6 @@ function urlBase64ToUint8Array(base64String: string) {
   return outputArray;
 }
 
-// Web Push Registration Helper
 export async function registerPushNotifications(): Promise<{ success: boolean; message: string }> {
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
     return { success: false, message: 'Web Push is not supported by your browser.' };
@@ -423,7 +389,7 @@ export async function registerPushNotifications(): Promise<{ success: boolean; m
   }
 
   try {
-    const keyRes = await fetch('/api/push/subscribe');
+    const keyRes = await fetch('/api/push/subscribe', { credentials: 'include' });
     if (!keyRes.ok) throw new Error('Could not fetch VAPID key');
     const { publicKey } = await keyRes.json();
     if (!publicKey) throw new Error('No public VAPID key returned');
@@ -441,6 +407,7 @@ export async function registerPushNotifications(): Promise<{ success: boolean; m
     const saveRes = await fetch('/api/push/subscribe', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
       body: JSON.stringify({ subscription })
     });
 

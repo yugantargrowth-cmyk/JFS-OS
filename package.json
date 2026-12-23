@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && tsc --noEmit --target ES2020 --module ESNext --moduleResolution bundler --esModuleInterop --skipLibCheck api/leads.ts api/invoices.ts api/partners.ts api/commissions.ts api/contacts.ts api/data.ts api/integrations.ts api/operations.ts api/campaigns.ts api/expenses.ts api/health.ts api/audit.ts api/auth/login.ts api/auth/logout.ts api/auth/me.ts api/june/chat.ts api/june/conversations.ts api/push/subscribe.ts",
+    "test": "vitest run"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.4",
@@ -26,6 +27,7 @@
     "@vitejs/plugin-react": "^4.3.1",
     "typescript": "^5.5.4",
     "vite": "^5.4.6",
-    "vite-plugin-pwa": "^0.20.5"
+    "vite-plugin-pwa": "^0.20.5",
+    "vitest": "^2.1.9"
   }
 }

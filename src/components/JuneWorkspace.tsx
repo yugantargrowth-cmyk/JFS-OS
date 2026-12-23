@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Sparkles, X, Send, Mic, MicOff, Plus, MessageSquare,
-  CheckCircle2, AlertCircle, RefreshCw, Volume2, Trash2
+  CheckCircle2, RefreshCw, Trash2
 } from 'lucide-react';
 
 interface JuneMessage {
@@ -24,17 +24,18 @@ interface JuneWorkspaceProps {
   onLeadModified?: () => void;
 }
 
+const WELCOME_MESSAGE: JuneMessage = {
+  id: 'welcome',
+  role: 'assistant',
+  content: "Namaste! I'm June, your JFS Operations & Sales AI. I have live access to your leads, partners, invoices, and commissions.\n\nYou can ask me to search leads, update a stage (e.g. 'Move Rajesh to Site Visit'), check overdue follow-ups, or review invoice & commission status."
+};
+
 export default function JuneWorkspace({ isOpen, onClose, onLeadModified }: JuneWorkspaceProps) {
   const [conversationId, setConversationId] = useState<string>(() => `conv_${Date.now()}`);
-  const [messages, setMessages] = useState<JuneMessage[]>([
-    {
-      id: 'welcome',
-      role: 'assistant',
-      content: "Namaste! I'm June, your JFS Operations & Sales AI. I have live access to your lead database and JFS business rules.\n\nYou can ask me to search leads, update a stage (e.g. 'Move Rajesh to Site Visit'), check overdue follow-ups, or add notes."
-    }
-  ]);
+  const [messages, setMessages] = useState<JuneMessage[]>([WELCOME_MESSAGE]);
   const [inputText, setInputText] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [isHistoryLoading, setIsHistoryLoading] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [conversations, setConversations] = useState<ConversationItem[]>([]);
@@ -43,7 +44,6 @@ export default function JuneWorkspace({ isOpen, onClose, onLeadModified }: JuneW
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const recognitionRef = useRef<any>(null);
 
-  // Check speech recognition support
   useEffect(() => {
     const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (SpeechRecognition) {
@@ -68,19 +68,56 @@ export default function JuneWorkspace({ isOpen, onClose, onLeadModified }: JuneW
     }
   }, []);
 
-  // Auto-scroll messages
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, isLoading]);
 
-  // Load conversations list
   async function loadConversations() {
     try {
-      const res = await fetch('/api/june/conversations');
+      const res = await fetch('/api/june/conversations', { credentials: 'include' });
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data.conversations)) {
           setConversations(data.conversations);
+        }
+      }
+    } catch {}
+  }
+
+  async function openConversation(convId: string) {
+    setConversationId(convId);
+    setShowHistory(false);
+    setIsHistoryLoading(true);
+    try {
+      const res = await fetch(`/api/june/conversations?conversation_id=${encodeURIComponent(convId)}`, {
+        credentials: 'include'
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.messages) && data.messages.length > 0) {
+          setMessages(data.messages);
+          return;
+        }
+      }
+      setMessages([WELCOME_MESSAGE]);
+    } catch {
+      setMessages([WELCOME_MESSAGE]);
+    } finally {
+      setIsHistoryLoading(false);
+    }
+  }
+
+  async function deleteConversation(e: React.MouseEvent, convId: string) {
+    e.stopPropagation();
+    try {
+      const res = await fetch(`/api/june/conversations?conversation_id=${encodeURIComponent(convId)}`, {
+        method: 'DELETE',
+        credentials: 'include'
+      });
+      if (res.ok) {
+        setConversations((prev) => prev.filter((c) => c.id !== convId));
+        if (conversationId === convId) {
+          startNewChat();
         }
       }
     } catch {}
@@ -99,7 +136,7 @@ export default function JuneWorkspace({ isOpen, onClose, onLeadModified }: JuneW
       {
         id: `welcome-${Date.now()}`,
         role: 'assistant',
-        content: "Started a fresh conversation. How can I help with your JFS furniture inquiries today?"
+        content: 'Started a fresh conversation. How can I help with your JFS operations today?'
       }
     ]);
     setShowHistory(false);
@@ -153,10 +190,10 @@ export default function JuneWorkspace({ isOpen, onClose, onLeadModified }: JuneW
       const res = await fetch('/api/june/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({
           message: query,
-          conversation_id: conversationId,
-          user: 'Owner'
+          conversation_id: conversationId
         })
       });
 
@@ -175,12 +212,10 @@ export default function JuneWorkspace({ isOpen, onClose, onLeadModified }: JuneW
 
       setMessages((prev) => [...prev, assistantMsg]);
 
-      // If an update action was executed, notify parent to refresh leads
       if (data.actionsExecuted && data.actionsExecuted.length > 0) {
         onLeadModified?.();
       }
 
-      // If in voice mode or requested, speak reply
       if (isRecording) {
         speakText(data.reply);
       }
@@ -190,7 +225,7 @@ export default function JuneWorkspace({ isOpen, onClose, onLeadModified }: JuneW
         {
           id: `err_${Date.now()}`,
           role: 'assistant',
-          content: `⚠ ${err.message || 'Could not connect to June.'} Check if GROQ_API_KEY is configured in your server settings.`
+          content: `⚠ ${err.message || 'Could not connect to June.'}`
         }
       ]);
     } finally {
@@ -213,7 +248,7 @@ export default function JuneWorkspace({ isOpen, onClose, onLeadModified }: JuneW
             </div>
             <div>
               <div className="june-title">June — JFS AI Workspace</div>
-              <div className="june-sub">Live Operational Sales Agent · Groq</div>
+              <div className="june-sub">Authenticated Operations Agent · Groq</div>
             </div>
           </div>
           <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
@@ -242,7 +277,7 @@ export default function JuneWorkspace({ isOpen, onClose, onLeadModified }: JuneW
 
         {/* Conversation Sessions Drawer */}
         {showHistory && (
-          <div style={{ background: 'var(--panel-2)', borderBottom: '1px solid var(--border)', padding: '10px 14px', maxHeight: '180px', overflowY: 'auto' }}>
+          <div style={{ background: 'var(--panel-2)', borderBottom: '1px solid var(--border)', padding: '10px 14px', maxHeight: '200px', overflowY: 'auto' }}>
             <div style={{ fontSize: '11px', color: 'var(--muted)', textTransform: 'uppercase', marginBottom: '6px', fontWeight: 700 }}>
               Recent Conversations
             </div>
@@ -252,10 +287,7 @@ export default function JuneWorkspace({ isOpen, onClose, onLeadModified }: JuneW
               conversations.map((c) => (
                 <div
                   key={c.id}
-                  onClick={() => {
-                    setConversationId(c.id);
-                    setShowHistory(false);
-                  }}
+                  onClick={() => openConversation(c.id)}
                   style={{
                     padding: '6px 8px',
                     borderRadius: '6px',
@@ -266,15 +298,24 @@ export default function JuneWorkspace({ isOpen, onClose, onLeadModified }: JuneW
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
+                    gap: '8px',
                     marginBottom: 4
                   }}
                 >
-                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '280px' }}>
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>
                     {c.title}
                   </span>
                   <span style={{ fontSize: '10px', color: 'var(--muted)' }}>
                     {new Date(c.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                   </span>
+                  <button
+                    type="button"
+                    onClick={(e) => deleteConversation(e, c.id)}
+                    title="Delete conversation"
+                    style={{ background: 'transparent', border: 'none', color: 'var(--muted)', cursor: 'pointer', padding: 2 }}
+                  >
+                    <Trash2 size={12} />
+                  </button>
                 </div>
               ))
             )}
@@ -283,23 +324,29 @@ export default function JuneWorkspace({ isOpen, onClose, onLeadModified }: JuneW
 
         {/* Message Feed */}
         <div className="june-body">
-          {messages.map((m) => (
-            <div key={m.id} className={`june-msg-bubble ${m.role === 'user' ? 'june-msg-user' : 'june-msg-assistant'}`}>
-              <div>{m.content}</div>
-
-              {/* Action Pills */}
-              {m.actions && m.actions.length > 0 && (
-                <div style={{ marginTop: '8px', display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
-                  {m.actions.map((act, i) => (
-                    <div key={i} className="june-action-pill">
-                      <CheckCircle2 size={11} />
-                      <span>{act.tool.replace(/_/g, ' ')}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
+          {isHistoryLoading ? (
+            <div className="june-msg-bubble june-msg-assistant" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <RefreshCw size={14} className="spin" style={{ color: 'var(--accent-2)' }} />
+              <span style={{ fontSize: '12.5px', color: 'var(--muted)' }}>Loading conversation history…</span>
             </div>
-          ))}
+          ) : (
+            messages.map((m) => (
+              <div key={m.id} className={`june-msg-bubble ${m.role === 'user' ? 'june-msg-user' : 'june-msg-assistant'}`}>
+                <div style={{ whiteSpace: 'pre-wrap' }}>{m.content}</div>
+
+                {m.actions && m.actions.length > 0 && (
+                  <div style={{ marginTop: '8px', display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                    {m.actions.map((act, i) => (
+                      <div key={i} className="june-action-pill">
+                        <CheckCircle2 size={11} />
+                        <span>{act.tool.replace(/_/g, ' ')}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))
+          )}
 
           {isLoading && (
             <div className="june-msg-bubble june-msg-assistant" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>

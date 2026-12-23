@@ -1,18 +1,24 @@
 import webpush from 'web-push';
 import { listWorkspaceRecords, deleteWorkspaceRecord, isSupabaseConfigured } from './supabase';
 
-const DEFAULT_VAPID_PUBLIC = 'BIonkI-g-lv3BML5ehMI53atzDTG38ZxJjdlavp8ujCvbGr3QCw4FmyadZKFfum9JECdrajMPusHkmZVpWYSS_c';
-const DEFAULT_VAPID_PRIVATE = 'nGbmJDj1CkUd5o0QqBMue_qJNNVcRY3kgjtTJj9sDPE';
 const DEFAULT_SUBJECT = 'mailto:owner@jangidfurniturestudio.co.in';
 
-export function getVapidPublicKey(): string {
-  return process.env.VAPID_PUBLIC_KEY || DEFAULT_VAPID_PUBLIC;
+export function isPushConfigured(): boolean {
+  return Boolean(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY);
+}
+
+export function getVapidPublicKey(): string | null {
+  return process.env.VAPID_PUBLIC_KEY || null;
 }
 
 export function initWebPush(): void {
-  const publicKey = process.env.VAPID_PUBLIC_KEY || DEFAULT_VAPID_PUBLIC;
-  const privateKey = process.env.VAPID_PRIVATE_KEY || DEFAULT_VAPID_PRIVATE;
+  const publicKey = process.env.VAPID_PUBLIC_KEY;
+  const privateKey = process.env.VAPID_PRIVATE_KEY;
   const subject = process.env.VAPID_SUBJECT || DEFAULT_SUBJECT;
+
+  if (!publicKey || !privateKey) {
+    throw new Error('VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY must be configured in environment variables.');
+  }
 
   webpush.setVapidDetails(subject, publicKey, privateKey);
 }
@@ -25,6 +31,11 @@ export interface PushNotificationPayload {
 }
 
 export async function sendPushToAll(payload: PushNotificationPayload): Promise<{ sent: number; failed: number }> {
+  if (!isPushConfigured()) {
+    console.warn('[Push] VAPID keys not configured; skipping push delivery.');
+    return { sent: 0, failed: 0 };
+  }
+
   initWebPush();
 
   if (!isSupabaseConfigured()) {
