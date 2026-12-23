@@ -1,4 +1,4 @@
-import { insertWorkspaceRecord, isSupabaseConfigured } from './supabase';
+import { insertWorkspaceRecord, isSupabaseConfigured } from './supabase.js';
 
 export interface AuditEventInput {
   actor: string;

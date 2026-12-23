@@ -6,16 +6,16 @@ import {
   updateWorkspaceRecord,
   deleteWorkspaceRecord,
   isSupabaseConfigured
-} from '../lib/supabase';
-import { requireAuth } from '../lib/auth';
-import { logAuditEvent } from '../lib/audit';
+} from './_lib/supabase.js';
+import { requireAuth } from './_lib/auth.js';
+import { logAuditEvent } from './_lib/audit.js';
 import {
   setCorsHeaders,
   parseJsonBody,
   sanitizeText,
   cleanIndianPhone,
   isValidIndianPhone
-} from '../lib/http';
+} from './_lib/http.js';
 
 const VALID_CATEGORIES = new Set([
   'customer',

@@ -7,10 +7,10 @@ import {
   getSupabaseClient,
   getSingleton,
   WORKSPACE_TABLE
-} from '../lib/supabase';
-import { isAuthConfigured, requireAuth } from '../lib/auth';
-import { isPushConfigured } from '../lib/push';
-import { logAuditEvent } from '../lib/audit';
+} from './_lib/supabase.js';
+import { isAuthConfigured, requireAuth } from './_lib/auth.js';
+import { isPushConfigured } from './_lib/push.js';
+import { logAuditEvent } from './_lib/audit.js';
 import {
   setCorsHeaders,
   parseJsonBody,
@@ -19,7 +19,7 @@ import {
   isValidIndianPhone,
   isValidDateString,
   toFiniteNumber
-} from '../lib/http';
+} from './_lib/http.js';
 
 const VALID_STAGES = new Set([
   'Lead', 'Contact', 'Qualify', 'Site Visit', 'Requirement',

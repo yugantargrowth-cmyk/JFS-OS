@@ -1,4 +1,4 @@
-import { sanitizeText, isValidDateString, toFiniteNumber } from './http';
+import { sanitizeText, isValidDateString, toFiniteNumber } from './http.js';
 
 export type GstTreatment = 'none' | 'intra_state_cgst_sgst' | 'inter_state_igst';
 export type InvoiceStatus = 'unpaid' | 'partial' | 'paid' | 'overdue' | 'cancelled';

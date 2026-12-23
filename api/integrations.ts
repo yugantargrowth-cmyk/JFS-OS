@@ -5,17 +5,17 @@ import {
   isSupabaseConfigured,
   getSupabaseClient,
   WORKSPACE_TABLE
-} from '../lib/supabase';
-import { isPushConfigured } from '../lib/push';
-import { requireAuth } from '../lib/auth';
-import { logAuditEvent } from '../lib/audit';
+} from './_lib/supabase.js';
+import { isPushConfigured } from './_lib/push.js';
+import { requireAuth } from './_lib/auth.js';
+import { logAuditEvent } from './_lib/audit.js';
 import {
   setCorsHeaders,
   parseJsonBody,
   sanitizeText,
   cleanIndianPhone,
   isValidIndianPhone
-} from '../lib/http';
+} from './_lib/http.js';
 
 export interface StoredIntegrations {
   supabase?: {

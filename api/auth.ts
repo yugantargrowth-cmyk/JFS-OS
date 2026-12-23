@@ -6,14 +6,14 @@ import {
   setSessionCookie,
   clearSessionCookie,
   getAuthenticatedUser
-} from '../lib/auth';
+} from './_lib/auth.js';
 import {
   setCorsHeaders,
   parseJsonBody,
   getClientIp,
   checkRateLimit,
   sanitizeText
-} from '../lib/http';
+} from './_lib/http.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   setCorsHeaders(req, res, { methods: 'GET, POST, OPTIONS' });

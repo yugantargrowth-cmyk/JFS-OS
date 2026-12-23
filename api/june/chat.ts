@@ -6,10 +6,10 @@ import {
   insertWorkspaceRecord,
   getSingleton,
   isSupabaseConfigured
-} from '../../lib/supabase';
+} from '../_lib/supabase.js';
 
-import { requireAuth } from '../../lib/auth';
-import { setCorsHeaders, parseJsonBody, checkRateLimit, sanitizeText } from '../../lib/http';
+import { requireAuth } from '../_lib/auth.js';
+import { setCorsHeaders, parseJsonBody, checkRateLimit, sanitizeText } from '../_lib/http.js';
 
 const DEFAULT_JFS_KNOWLEDGE = {
   business_name: 'Jangid Furniture Studio',

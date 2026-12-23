@@ -5,8 +5,8 @@ import {
   getWorkspaceRecord,
   updateWorkspaceRecord,
   isSupabaseConfigured
-} from '../lib/supabase';
-import { requireAuth } from '../lib/auth';
+} from './_lib/supabase.js';
+import { requireAuth } from './_lib/auth.js';
 import {
   setCorsHeaders,
   parseJsonBody,
@@ -14,7 +14,7 @@ import {
   cleanIndianPhone,
   isValidIndianPhone,
   toFiniteNumber
-} from '../lib/http';
+} from './_lib/http.js';
 
 const VALID_PARTNER_TYPES = new Set([
   'Builder',

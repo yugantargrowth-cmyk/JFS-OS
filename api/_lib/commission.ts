@@ -1,5 +1,5 @@
-import { roundCurrency } from './accounting';
-import { sanitizeText, toFiniteNumber } from './http';
+import { roundCurrency } from './accounting.js';
+import { sanitizeText, toFiniteNumber } from './http.js';
 
 export type CommissionBasis = 'fixed' | 'percent_sale' | 'percent_profit';
 

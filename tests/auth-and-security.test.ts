@@ -5,8 +5,8 @@ import {
   signSessionToken,
   verifySessionToken,
   requireAuth
-} from '../lib/auth';
-import { isPushConfigured, getVapidPublicKey } from '../lib/push';
+} from '../api/_lib/auth';
+import { isPushConfigured, getVapidPublicKey } from '../api/_lib/push';
 
 function createMockRes() {
   const res: any = {

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { signSessionToken } from '../lib/auth';
+import { signSessionToken } from '../api/_lib/auth';
 
 const store: Record<string, any[]> = {
   leads: [],
@@ -12,7 +12,7 @@ const store: Record<string, any[]> = {
 };
 const singletons: Record<string, any> = {};
 
-vi.mock('../lib/supabase', () => ({
+vi.mock('../api/_lib/supabase', () => ({
   WORKSPACE_TABLE: 'jfs_workspace_records',
   isSupabaseConfigured: () => true,
   getSupabaseClient: () => ({

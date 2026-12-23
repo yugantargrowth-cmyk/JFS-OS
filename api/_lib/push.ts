@@ -1,5 +1,5 @@
 import webpush from 'web-push';
-import { listWorkspaceRecords, deleteWorkspaceRecord, isSupabaseConfigured } from './supabase';
+import { listWorkspaceRecords, deleteWorkspaceRecord, isSupabaseConfigured } from './supabase.js';
 
 const DEFAULT_SUBJECT = 'mailto:owner@jangidfurniturestudio.co.in';
 
