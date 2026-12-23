@@ -68,6 +68,7 @@ export default function JuneWorkspace({
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const recognitionRef = useRef<any>(null);
+  const sendMessageRef = useRef<(text?: string, triggeredByVoice?: boolean) => void>(() => {});
 
   useEffect(() => {
     const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
@@ -83,7 +84,7 @@ export default function JuneWorkspace({
         setIsRecording(false);
         if (transcript) {
           setInputText(transcript);
-          sendMessage(transcript, true);
+          sendMessageRef.current(transcript, true);
         }
       };
 
@@ -177,14 +178,32 @@ export default function JuneWorkspace({
     setShowHistory(false);
   }
 
+  function primeSpeechSynthesis() {
+    if ('speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.cancel();
+        const primer = new SpeechSynthesisUtterance('');
+        primer.volume = 0;
+        window.speechSynthesis.speak(primer);
+      } catch {}
+    }
+  }
+
   function speakText(text: string) {
     if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-      const clean = text.replace(/[*_#`]/g, '');
-      const utterance = new SpeechSynthesisUtterance(clean);
-      utterance.lang = 'en-IN';
-      utterance.rate = 1.0;
-      window.speechSynthesis.speak(utterance);
+      try {
+        window.speechSynthesis.cancel();
+        const clean = text.replace(/[*_#`]/g, '').trim();
+        if (!clean) return;
+        const utterance = new SpeechSynthesisUtterance(clean);
+        utterance.lang = 'en-IN';
+        utterance.rate = 1.0;
+        const voices = window.speechSynthesis.getVoices();
+        const preferred = voices.find((v) => v.lang.startsWith('en-IN')) || voices.find((v) => v.lang.startsWith('en'));
+        if (preferred) utterance.voice = preferred;
+        if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+        window.speechSynthesis.speak(utterance);
+      } catch {}
     }
   }
 
@@ -198,6 +217,8 @@ export default function JuneWorkspace({
       recognitionRef.current.stop();
       setIsRecording(false);
     } else {
+      // Unlock speechSynthesis inside the user click gesture so async voice reply plays automatically
+      primeSpeechSynthesis();
       setIsRecording(true);
       try {
         recognitionRef.current.start();
@@ -257,7 +278,8 @@ export default function JuneWorkspace({
         }
       }
 
-      if (voiceEnabled || triggeredByVoice) {
+      // Smart modality: voice input -> speak reply automatically; typed chat -> reply in chat only
+      if (triggeredByVoice) {
         speakText(data.reply);
       }
     } catch (err: any) {
@@ -274,6 +296,8 @@ export default function JuneWorkspace({
       loadConversations();
     }
   }
+
+  sendMessageRef.current = sendMessage;
 
   if (!isOpen) return null;
 
