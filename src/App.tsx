@@ -12,7 +12,7 @@ import {
   getTodayDateString, getOffsetDateString
 } from './lib/leadStore';
 import { AuthUser, fetchAuthStatus, logoutSession } from './lib/auth';
-import JuneWorkspace from './components/JuneWorkspace';
+import JuneWorkspace, { JuneNavigationAction } from './components/JuneWorkspace';
 import LoginScreen from './components/LoginScreen';
 import InvoicesModule from './components/InvoicesModule';
 import PartnersModule from './components/PartnersModule';
@@ -822,6 +822,44 @@ export default function App() {
         onToggleVoice={(enabled) => setSettings(saveHubSettings({ juneVoiceEnabled: enabled }))}
         initialPrompt={juneBriefingPrompt}
         onInitialPromptConsumed={() => setJuneBriefingPrompt(null)}
+        uiContext={{
+          active_module: activeModule,
+          crm_filter_tab: filterTab,
+          search_query: searchQuery,
+          sort_by: sortBy,
+          visible_leads_count: filteredLeads.length,
+          open_modals: {
+            add_lead: isAddOpen,
+            data_import_export: isDataModalOpen,
+            editing_lead: editingLead ? { id: editingLead.id, customer_name: editingLead.customer_name, stage: editingLead.stage } : null
+          },
+          kpi_summary: summary,
+          settings_status: {
+            voice_enabled: Boolean(settings.juneVoiceEnabled),
+            proactive_enabled: Boolean(settings.juneProactiveEnabled),
+            push_notifications_enabled: Boolean(settings.pushNotificationsEnabled),
+            gstin_configured: Boolean(settings.gstin)
+          }
+        }}
+        onNavigateAction={(nav: JuneNavigationAction) => {
+          if (nav.module) setActiveModule(nav.module);
+          if (nav.filter_tab) setFilterTab(nav.filter_tab);
+          if (nav.search_query !== undefined && nav.search_query !== null) setSearchQuery(nav.search_query);
+          if (nav.open_add_lead) {
+            setActiveModule('crm');
+            setIsAddOpen(true);
+          }
+          if (nav.open_data_modal) {
+            setIsDataModalOpen(true);
+          }
+          if (nav.open_lead_id) {
+            const target = leads.find((l) => l.id === nav.open_lead_id);
+            if (target) {
+              setActiveModule('crm');
+              setEditingLead(target);
+            }
+          }
+        }}
       />
 
       {/* ADD LEAD MODAL */}

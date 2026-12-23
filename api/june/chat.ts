@@ -208,6 +208,53 @@ const JUNE_TOOLS = [
         }
       }
     }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'get_full_workspace_status',
+      description: 'Get live status and real metrics across every JFS-OS module, page, and widget (Overview, CRM, Contacts, Studio Ops tasks/production/expenses, Outreach campaigns, Invoices, Partners, Commissions, and Integrations).',
+      parameters: { type: 'object', properties: {} }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'navigate_workspace',
+      description: 'Navigate the JFS-OS UI to a specific module/page, CRM filter tab, search query, or open a specific lead or modal.',
+      parameters: {
+        type: 'object',
+        properties: {
+          module: {
+            type: 'string',
+            enum: ['dashboard', 'crm', 'contacts', 'operations', 'outreach', 'invoices', 'partners', 'settings'],
+            description: 'Target page/module in JFS-OS'
+          },
+          filter_tab: {
+            type: 'string',
+            enum: ['today', 'all', 'new', 'visits', 'quotes', 'won'],
+            description: 'Optional CRM filter tab (when module is crm)'
+          },
+          search_query: {
+            type: 'string',
+            description: 'Optional search text to filter CRM leads'
+          },
+          open_lead_id: {
+            type: 'string',
+            description: 'Optional lead ID to open its Edit/Update modal'
+          },
+          open_add_lead: {
+            type: 'boolean',
+            description: 'Set true to open the Add Lead modal'
+          },
+          open_data_modal: {
+            type: 'boolean',
+            description: 'Set true to open the Import/Export Data modal'
+          }
+        },
+        required: ['module']
+      }
+    }
   }
 ];
 
@@ -518,6 +565,94 @@ async function executeToolCall(toolName: string, args: any, user: string): Promi
     };
   }
 
+  if (toolName === 'get_full_workspace_status') {
+    const [leads, invoices, partners, commissions, tasks, projects, expenses, campaigns] = await Promise.all([
+      listWorkspaceRecords('leads', 500),
+      listWorkspaceRecords('invoices', 300),
+      listWorkspaceRecords('partners', 200),
+      listWorkspaceRecords('commissions', 300),
+      listWorkspaceRecords('studio_tasks', 200),
+      listWorkspaceRecords('production_projects', 200),
+      listWorkspaceRecords('expenses', 200),
+      listWorkspaceRecords('outreach_campaigns', 100)
+    ]);
+
+    const activeInvoices = invoices.filter((i) => i.status !== 'cancelled');
+    const billed = activeInvoices.reduce((s, i) => s + Number(i.total_amount || 0), 0);
+    const collected = activeInvoices.reduce((s, i) => s + Number(i.paid_amount || 0), 0);
+    const outstanding = activeInvoices.reduce((s, i) => s + Number(i.outstanding_balance || 0), 0);
+    const overdueInvoices = activeInvoices.filter((i) => i.status === 'overdue').length;
+
+    const totalExpenses = expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
+    const pendingTasks = tasks.filter((t) => t.status !== 'done').length;
+    const activeProjects = projects.filter((p) => p.stage !== 'Handed Over').length;
+
+    const pendingComms = commissions.filter((c) => c.status === 'pending').length;
+    const approvedComms = commissions.filter((c) => c.status === 'approved').length;
+    const paidCommsAmount = commissions
+      .filter((c) => c.status === 'paid')
+      .reduce((s, c) => s + Number(c.paid_amount || c.final_amount || 0), 0);
+
+    const overdueLeads = leads.filter(
+      (l) => !['WON', 'Lost', 'Referral'].includes(l.stage) && l.next_follow_up_date && l.next_follow_up_date < todayStr
+    ).length;
+    const todayLeads = leads.filter(
+      (l) => !['WON', 'Lost', 'Referral'].includes(l.stage) && l.next_follow_up_date === todayStr
+    ).length;
+
+    return {
+      overview: {
+        total_leads: leads.length,
+        overdue_followups: overdueLeads,
+        today_followups: todayLeads,
+        total_billed_inr: billed,
+        total_collected_inr: collected,
+        total_outstanding_inr: outstanding,
+        total_expenses_inr: totalExpenses,
+        net_cashflow_inr: collected - totalExpenses
+      },
+      crm: {
+        new_enquiries: leads.filter((l) => l.stage === 'Lead' || l.stage === 'Contact').length,
+        site_visits: leads.filter((l) => l.stage === 'Site Visit').length,
+        active_quotations: leads.filter((l) => ['Quotation', 'Follow-up', 'Negotiation'].includes(l.stage)).length,
+        won_orders: leads.filter((l) => ['WON', 'Installation', 'Referral'].includes(l.stage)).length
+      },
+      operations: {
+        total_tasks: tasks.length,
+        pending_tasks: pendingTasks,
+        active_production_projects: activeProjects,
+        total_expenses_count: expenses.length
+      },
+      outreach: {
+        total_campaigns: campaigns.length
+      },
+      invoices: {
+        active_count: activeInvoices.length,
+        overdue_count: overdueInvoices,
+        outstanding_inr: outstanding
+      },
+      partners_and_commissions: {
+        active_partners: partners.filter((p) => p.status === 'active').length,
+        total_partners: partners.length,
+        pending_commissions: pendingComms,
+        approved_unpaid_commissions: approvedComms,
+        paid_commissions_inr: paidCommsAmount
+      }
+    };
+  }
+
+  if (toolName === 'navigate_workspace') {
+    return {
+      navigated: true,
+      module: args.module,
+      filter_tab: args.filter_tab || null,
+      search_query: args.search_query ?? null,
+      open_lead_id: args.open_lead_id || null,
+      open_add_lead: Boolean(args.open_add_lead),
+      open_data_modal: Boolean(args.open_data_modal)
+    };
+  }
+
   return { error: `Unknown tool: ${toolName}` };
 }
 
@@ -542,6 +677,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const body = parseJsonBody(req);
     const message = sanitizeText(body.message, 2000);
     const conversationId = sanitizeText(body.conversation_id, 100) || `conv_${Date.now()}`;
+    const uiContext = body.ui_context && typeof body.ui_context === 'object' ? body.ui_context : null;
     const user = authUser.displayName;
 
     if (!message) {
@@ -587,6 +723,11 @@ KEY DIRECTIVES:
    - For sensitive financial actions (creating/cancelling invoices, approving/paying commissions), inform the user to complete them in the Invoices or Commissions module with appropriate authorization.
 3. CONCISE & OPERATIONAL: Keep responses clear, business-like, and professional. Confirm actions with exact details of what changed.
 4. CURRENT USER: ${authUser.displayName} (Role: ${authUser.role}).
+5. DASHBOARD NAVIGATION & LIVE UI AWARENESS:
+   - You can see the user's current screen state: ${uiContext ? JSON.stringify(uiContext) : 'Not provided'}.
+   - Use 'get_full_workspace_status' whenever the user asks about the overall status of pages, widgets, KPIs, operations, outreach, invoices, or partners.
+   - Use 'navigate_workspace' whenever the user asks you to open, go to, show, or navigate to any page/module (Overview/dashboard, CRM, Contacts, Studio Ops/operations, Outreach, Invoices, Partners, Settings), filter leads, search, or open a lead/modal.
+   - Available modules & buttons: Overview (KPIs, cashflow, alerts), CRM (Today's Action, All/New/Visits/Quotes/Won tabs, Search, Sort, Add Lead, Import/Export, WhatsApp/Call/Invoice/Update buttons), Contacts (Directory), Studio Ops (Tasks, Production Projects, Expenses), Outreach (Campaigns), Invoices (Create Invoice, Print/PDF, Record Payment, Cancel), Partners (Partners, Commissions, Commission Rules), Settings (Business/GST, June Voice & Proactive Mode, Integrations).
 4. JFS KNOWLEDGE:
    - Business: ${knowledge.business_name} (Founded ${knowledge.founded})
    - Location: ${knowledge.location} | Phone: ${knowledge.phone}

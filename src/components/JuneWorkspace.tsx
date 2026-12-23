@@ -18,6 +18,15 @@ interface ConversationItem {
   updatedAt: string;
 }
 
+export interface JuneNavigationAction {
+  module: 'dashboard' | 'crm' | 'contacts' | 'operations' | 'outreach' | 'invoices' | 'partners' | 'settings';
+  filter_tab?: 'today' | 'all' | 'new' | 'visits' | 'quotes' | 'won' | null;
+  search_query?: string | null;
+  open_lead_id?: string | null;
+  open_add_lead?: boolean;
+  open_data_modal?: boolean;
+}
+
 interface JuneWorkspaceProps {
   isOpen: boolean;
   onClose: () => void;
@@ -26,6 +35,8 @@ interface JuneWorkspaceProps {
   onToggleVoice?: (enabled: boolean) => void;
   initialPrompt?: string | null;
   onInitialPromptConsumed?: () => void;
+  uiContext?: Record<string, any>;
+  onNavigateAction?: (nav: JuneNavigationAction) => void;
 }
 
 const WELCOME_MESSAGE: JuneMessage = {
@@ -41,7 +52,9 @@ export default function JuneWorkspace({
   voiceEnabled = false,
   onToggleVoice,
   initialPrompt,
-  onInitialPromptConsumed
+  onInitialPromptConsumed,
+  uiContext,
+  onNavigateAction
 }: JuneWorkspaceProps) {
   const [conversationId, setConversationId] = useState<string>(() => `conv_${Date.now()}`);
   const [messages, setMessages] = useState<JuneMessage[]>([WELCOME_MESSAGE]);
@@ -215,7 +228,8 @@ export default function JuneWorkspace({
         credentials: 'include',
         body: JSON.stringify({
           message: query,
-          conversation_id: conversationId
+          conversation_id: conversationId,
+          ui_context: uiContext
         })
       });
 
@@ -236,6 +250,11 @@ export default function JuneWorkspace({
 
       if (data.actionsExecuted && data.actionsExecuted.length > 0) {
         onLeadModified?.();
+        for (const act of data.actionsExecuted) {
+          if (act.tool === 'navigate_workspace' && act.result?.navigated) {
+            onNavigateAction?.(act.result);
+          }
+        }
       }
 
       if (voiceEnabled || triggeredByVoice) {
