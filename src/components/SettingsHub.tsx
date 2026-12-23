@@ -62,10 +62,20 @@ export default function SettingsHub({
   const [waGreeting, setWaGreeting] = useState('');
   const [sheetsUrl, setSheetsUrl] = useState('');
 
+  // June Personality & Behavior Prompts
+  const [juneTone, setJuneTone] = useState('Professional Operations Partner');
+  const [juneLangStyle, setJuneLangStyle] = useState('English (India) with warm, respectful greeting (Namaste)');
+  const [junePersonality, setJunePersonality] = useState('');
+  const [juneBehavior, setJuneBehavior] = useState('');
+  const [savingProfile, setSavingProfile] = useState(false);
+
   async function loadIntegrations() {
     setLoading(true);
     try {
-      const res = await fetch('/api/integrations', { credentials: 'include' });
+      const [res, profRes] = await Promise.all([
+        fetch('/api/integrations', { credentials: 'include' }),
+        fetch('/api/june/profile', { credentials: 'include' })
+      ]);
       const data = await res.json();
       if (res.ok && data.success) {
         setIntegrations(data.integrations);
@@ -75,10 +85,47 @@ export default function SettingsHub({
         setWaGreeting(data.integrations.whatsapp?.defaultGreeting || '');
         setSheetsUrl(data.integrations.google_sheets?.webhookUrl || '');
       }
+      const profData = await profRes.json().catch(() => ({}));
+      if (profRes.ok && profData.success && profData.profile) {
+        setJuneTone(profData.profile.tone_preset || 'Professional Operations Partner');
+        setJuneLangStyle(profData.profile.language_style || '');
+        setJunePersonality(profData.profile.personality_prompt || '');
+        setJuneBehavior(profData.profile.behavior_instructions || '');
+      }
     } catch {
       setError('Failed to load integrations.');
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleSaveJuneProfile(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingProfile(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const res = await fetch('/api/june/profile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          tone_preset: juneTone,
+          language_style: juneLangStyle,
+          personality_prompt: junePersonality,
+          behavior_instructions: juneBehavior
+        })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setError(data.error || 'Failed to save June personality prompts.');
+        return;
+      }
+      setMessage('✓ Saved June personality & behavior prompts. Changes apply immediately to June.');
+    } catch {
+      setError('Network error saving June personality.');
+    } finally {
+      setSavingProfile(false);
     }
   }
 
@@ -264,6 +311,64 @@ export default function SettingsHub({
               <Volume2 size={13} /> Test June Voice
             </button>
           </div>
+
+          {/* Custom Personality & Behavior Prompts */}
+          <form onSubmit={handleSaveJuneProfile} style={{ marginTop: '10px', paddingTop: '12px', borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <strong style={{ fontSize: '13.5px', color: 'var(--text)' }}>
+              June Custom Personality & Behavior Prompts
+            </strong>
+            <div className="form-row">
+              <div className="form-group">
+                <label className="form-label">Tone / Persona</label>
+                <select className="form-select" value={juneTone} onChange={(e) => setJuneTone(e.target.value)}>
+                  <option value="Professional Operations Partner">Professional Operations Partner</option>
+                  <option value="Warm & Friendly Family Business Advisor">Warm & Friendly Family Business Advisor</option>
+                  <option value="Crisp Executive Brief">Crisp Executive Brief (Short & Direct)</option>
+                  <option value="Sales Coach & Closer">Sales Coach & Closer</option>
+                  <option value="Custom">Custom</option>
+                </select>
+              </div>
+              <div className="form-group">
+                <label className="form-label">Language & Speaking Style</label>
+                <input
+                  className="form-input"
+                  value={juneLangStyle}
+                  onChange={(e) => setJuneLangStyle(e.target.value)}
+                  placeholder="e.g. Hinglish, Gujarati-English, or crisp Indian English"
+                />
+              </div>
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Personality & Role Prompt (Who June is & how she behaves)</label>
+              <textarea
+                rows={3}
+                className="form-textarea"
+                value={junePersonality}
+                onChange={(e) => setJunePersonality(e.target.value)}
+                placeholder="Describe June's personality, attitude, and how she should speak to you..."
+              />
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Custom Instructions (What to do & how to do it)</label>
+              <textarea
+                rows={4}
+                className="form-textarea"
+                value={juneBehavior}
+                onChange={(e) => setJuneBehavior(e.target.value)}
+                placeholder="- Always list overdue follow-ups first&#10;- Mention exact INR amounts and phone numbers&#10;- Ask before changing lead stages..."
+              />
+            </div>
+
+            {isAdmin && (
+              <div>
+                <button type="submit" className="btn btn-primary btn-sm" disabled={savingProfile}>
+                  <Save size={13} /> {savingProfile ? 'Saving…' : 'Save June Personality & Prompts'}
+                </button>
+              </div>
+            )}
+          </form>
         </div>
       </div>
 

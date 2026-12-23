@@ -10,6 +10,7 @@ import {
 
 import { requireAuth } from '../_lib/auth.js';
 import { setCorsHeaders, parseJsonBody, checkRateLimit, sanitizeText } from '../_lib/http.js';
+import { DEFAULT_JUNE_PROFILE, JuneProfile } from './profile.js';
 
 const DEFAULT_JFS_KNOWLEDGE = {
   business_name: 'Jangid Furniture Studio',
@@ -694,8 +695,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       });
     }
 
-    // Retrieve shared business knowledge
-    const knowledge = await getSingleton('knowledge', DEFAULT_JFS_KNOWLEDGE);
+    // Retrieve shared business knowledge and custom June personality profile
+    const [knowledge, juneProfile] = await Promise.all([
+      getSingleton('knowledge', DEFAULT_JFS_KNOWLEDGE),
+      getSingleton<JuneProfile>('june_profile', DEFAULT_JUNE_PROFILE)
+    ]);
 
     // Retrieve conversation history from database
     let pastMessages: any[] = [];
@@ -714,7 +718,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const systemPrompt = `You are JUNE, the senior operations and sales partner AI for Jangid Furniture Studio (Ahmedabad, Gujarat).
 Your role is to help the business owner manage incoming inquiries, track quotations, schedule site visits, and push leads through the sales pipeline.
 
-KEY DIRECTIVES:
+OWNER-DEFINED PERSONALITY & BEHAVIOR:
+- Tone Preset: ${juneProfile.tone_preset}
+- Language & Style: ${juneProfile.language_style}
+- Personality & Role: ${juneProfile.personality_prompt}
+- Operational Behavior (What to do & how to do it):
+${juneProfile.behavior_instructions}
+
+KEY DIRECTIVES (NON-NEGOTIABLE SAFETY):
 1. TRUTHFUL & ACCURATE: Never fabricate data, profit figures, invoices, or payment records. Distinguish retrieved database facts from assumptions and explain calculation sources (e.g., subtotal, GST, payments, or commission basis). If data is missing or unretrieved, say so explicitly.
 2. AMBIGUITY & MUTATION SAFETY: When asked to update, move, or modify a lead (e.g. "move Ramesh to Site Visit"):
    - Call 'search_leads' first.
