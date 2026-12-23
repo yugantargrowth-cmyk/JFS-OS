@@ -2,23 +2,16 @@
 
 **Date:** 2026-12-23  
 **Production URL:** `https://jfs-os.vercel.app`  
-**Deployment ID:** `dpl_EtASS9oMSX2V2pWxZeJQTMUGDJNS`  
-**GitHub Commit:** `0f48502` (`main`)
+**Deployment ID:** `dpl_9web6fnddfB1CH9XwSm17zyZSKfy`  
+**GitHub Commit:** `a4910e0` (`main`)
 
-## Live Production Verification
-- `GET /api/health` → `200 OK`:
-  - `databaseConfigured: true`
-  - `databaseConnected: true`
-  - `databaseError: null`
-  - `pushConfigured: true`
-  - `authConfigured: false` (awaiting `JFS_ADMIN_PASSWORD`)
-  - `aiConfigured: false` (awaiting `GROQ_API_KEY`)
-
-## Vercel Environment Variables Configured
-- `JFS_AUTH_SECRET` (Production)
-- `JFS_ADMIN_USERNAME` (Production)
-- `SUPABASE_URL` (Production)
-- `SUPABASE_SERVICE_ROLE_KEY` (Production)
-- `VAPID_PUBLIC_KEY` (Production)
-- `VAPID_PRIVATE_KEY` (Production)
-- `VAPID_SUBJECT` (Production)
+## Live Production Verification (`https://jfs-os.vercel.app`)
+- `GET /api/health` → `200 OK`: `{"success":true,"status":"ok","checks":{"authConfigured":true,"databaseConfigured":true,"databaseConnected":true,"databaseError":null,"pushConfigured":true,"aiConfigured":false}}`
+- `GET /api/auth/me` → `200 OK`: `{"success":true,"configured":true,"authenticated":false,"user":null}`
+- `GET /api/leads` (unauthenticated) → `HTTP 401`
+- `POST /api/auth/login` (`admin`) → `200 OK` with `HttpOnly` `jfs_session` cookie
+- `POST /api/integrations?action=test` (`supabase`) → `200 OK` (`status: "connected"`)
+- Live Lead CRUD (`POST` → `PATCH` → `DELETE`) → `200 OK` (persisted & cleaned up in Supabase)
+- Live Contact CRUD (`POST` → `DELETE`) → `200 OK` (persisted & cleaned up in Supabase)
+- Live Task CRUD (`POST` → `DELETE`) → `200 OK` (persisted & cleaned up in Supabase)
+- Live Audit Log (`GET /api/audit?limit=3`) → `200 OK` (returned real audit records)
