@@ -10,7 +10,7 @@ import {
 
 import { requireAuth } from '../_lib/auth.js';
 import { setCorsHeaders, parseJsonBody, checkRateLimit, sanitizeText } from '../_lib/http.js';
-import { DEFAULT_JUNE_PROFILE, JuneProfile } from './profile.js';
+import { DEFAULT_JUNE_PROFILE, JuneProfile } from '../_lib/juneProfile.js';
 
 const DEFAULT_JFS_KNOWLEDGE = {
   business_name: 'Jangid Furniture Studio',

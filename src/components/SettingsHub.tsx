@@ -74,7 +74,7 @@ export default function SettingsHub({
     try {
       const [res, profRes] = await Promise.all([
         fetch('/api/integrations', { credentials: 'include' }),
-        fetch('/api/june/profile', { credentials: 'include' })
+        fetch('/api/june/conversations?resource=profile', { credentials: 'include' })
       ]);
       const data = await res.json();
       if (res.ok && data.success) {
@@ -105,7 +105,7 @@ export default function SettingsHub({
     setError(null);
     setMessage(null);
     try {
-      const res = await fetch('/api/june/profile', {
+      const res = await fetch('/api/june/conversations?resource=profile', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',

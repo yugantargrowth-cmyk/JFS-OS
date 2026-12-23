@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit && tsc --noEmit --target ES2020 --module ESNext --moduleResolution bundler --esModuleInterop --skipLibCheck api/leads.ts api/invoices.ts api/partners.ts api/commissions.ts api/crm.ts api/data.ts api/integrations.ts api/operations.ts api/auth.ts api/june/chat.ts api/june/conversations.ts api/june/profile.ts api/push/subscribe.ts",
+    "typecheck": "tsc --noEmit && tsc --noEmit --target ES2020 --module ESNext --moduleResolution bundler --esModuleInterop --skipLibCheck api/leads.ts api/invoices.ts api/partners.ts api/commissions.ts api/crm.ts api/data.ts api/integrations.ts api/operations.ts api/auth.ts api/june/chat.ts api/june/conversations.ts api/push/subscribe.ts",
     "test": "vitest run"
   },
   "dependencies": {
