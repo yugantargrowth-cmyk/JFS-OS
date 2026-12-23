@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { calculateInvoiceTotals, deriveInvoiceStatus } from '../api/lib/accounting';
-import { calculateCommission } from '../api/lib/commission';
+import { calculateInvoiceTotals, deriveInvoiceStatus } from '../lib/accounting';
+import { calculateCommission } from '../lib/commission';
 
 describe('Invoice Accounting Engine', () => {
   it('calculates intra-state CGST + SGST accurately with discount', () => {

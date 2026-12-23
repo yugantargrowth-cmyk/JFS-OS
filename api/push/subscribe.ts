@@ -4,10 +4,10 @@ import {
   listWorkspaceRecords,
   deleteWorkspaceRecord,
   isSupabaseConfigured
-} from '../lib/supabase';
-import { getVapidPublicKey, isPushConfigured } from '../lib/push';
-import { requireAuth } from '../lib/auth';
-import { setCorsHeaders, parseJsonBody, sanitizeText } from '../lib/http';
+} from '../../lib/supabase';
+import { getVapidPublicKey, isPushConfigured } from '../../lib/push';
+import { requireAuth } from '../../lib/auth';
+import { setCorsHeaders, parseJsonBody, sanitizeText } from '../../lib/http';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   setCorsHeaders(req, res, { methods: 'GET, POST, DELETE, OPTIONS' });

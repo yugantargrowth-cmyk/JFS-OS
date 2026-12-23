@@ -5,17 +5,17 @@ import {
   getWorkspaceRecord,
   updateWorkspaceRecord,
   isSupabaseConfigured
-} from './lib/supabase';
-import { requireAuth } from './lib/auth';
+} from '../lib/supabase';
+import { requireAuth } from '../lib/auth';
 import {
   setCorsHeaders,
   parseJsonBody,
   sanitizeText,
   isValidDateString,
   toFiniteNumber
-} from './lib/http';
-import { calculateCommission } from './lib/commission';
-import { roundCurrency } from './lib/accounting';
+} from '../lib/http';
+import { calculateCommission } from '../lib/commission';
+import { roundCurrency } from '../lib/accounting';
 
 const QUALIFYING_STAGES = new Set(['WON', 'Installation', 'Referral']);
 

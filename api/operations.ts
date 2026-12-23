@@ -6,10 +6,10 @@ import {
   updateWorkspaceRecord,
   deleteWorkspaceRecord,
   isSupabaseConfigured
-} from './lib/supabase';
-import { requireAuth } from './lib/auth';
-import { logAuditEvent } from './lib/audit';
-import { setCorsHeaders, parseJsonBody, sanitizeText, isValidDateString, toFiniteNumber } from './lib/http';
+} from '../lib/supabase';
+import { requireAuth } from '../lib/auth';
+import { logAuditEvent } from '../lib/audit';
+import { setCorsHeaders, parseJsonBody, sanitizeText, isValidDateString, toFiniteNumber } from '../lib/http';
 
 const VALID_EXPENSE_CATEGORIES = new Set([
   'Material',

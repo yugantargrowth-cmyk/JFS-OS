@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { signSessionToken } from '../api/lib/auth';
+import { signSessionToken } from '../lib/auth';
 
 // In-memory store mocking api/lib/supabase.ts
 const mockDb = new Map<string, Map<string, any>>();
@@ -9,7 +9,7 @@ function getTable(name: string) {
   return mockDb.get(name)!;
 }
 
-vi.mock('../api/lib/supabase', () => ({
+vi.mock('../lib/supabase', () => ({
   isSupabaseConfigured: () => true,
   insertWorkspaceRecord: async (table: string, data: any) => {
     const t = getTable(table);
@@ -39,7 +39,7 @@ vi.mock('../api/lib/supabase', () => ({
   getSingleton: async (_k: string, fb: any) => fb
 }));
 
-vi.mock('../api/lib/push', () => ({
+vi.mock('../lib/push', () => ({
   sendPushToAll: async () => ({ sent: 0, failed: 0 }),
   isPushConfigured: () => false,
   getVapidPublicKey: () => null

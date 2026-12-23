@@ -5,8 +5,8 @@ import {
   getWorkspaceRecord,
   updateWorkspaceRecord,
   isSupabaseConfigured
-} from './lib/supabase';
-import { requireAuth } from './lib/auth';
+} from '../lib/supabase';
+import { requireAuth } from '../lib/auth';
 import {
   setCorsHeaders,
   parseJsonBody,
@@ -14,8 +14,8 @@ import {
   cleanIndianPhone,
   isValidDateString,
   toFiniteNumber
-} from './lib/http';
-import { calculateInvoiceTotals, deriveInvoiceStatus, roundCurrency } from './lib/accounting';
+} from '../lib/http';
+import { calculateInvoiceTotals, deriveInvoiceStatus, roundCurrency } from '../lib/accounting';
 
 const VALID_PAYMENT_METHODS = new Set(['UPI', 'Bank Transfer', 'Cash', 'Cheque', 'Card', 'Other']);
 

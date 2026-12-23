@@ -6,9 +6,9 @@ import {
   updateWorkspaceRecord,
   deleteWorkspaceRecord,
   isSupabaseConfigured
-} from './lib/supabase';
-import { sendPushToAll } from './lib/push';
-import { requireAuth, getAuthenticatedUser } from './lib/auth';
+} from '../lib/supabase';
+import { sendPushToAll } from '../lib/push';
+import { requireAuth, getAuthenticatedUser } from '../lib/auth';
 import {
   setCorsHeaders,
   parseJsonBody,
@@ -19,7 +19,7 @@ import {
   isValidIndianPhone,
   isValidDateString,
   toFiniteNumber
-} from './lib/http';
+} from '../lib/http';
 
 const VALID_STAGES = new Set([
   'Lead',

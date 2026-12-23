@@ -3,9 +3,9 @@ import {
   listWorkspaceRecords,
   deleteWorkspaceRecord,
   isSupabaseConfigured
-} from '../lib/supabase';
-import { requireAuth } from '../lib/auth';
-import { setCorsHeaders, sanitizeText } from '../lib/http';
+} from '../../lib/supabase';
+import { requireAuth } from '../../lib/auth';
+import { setCorsHeaders, sanitizeText } from '../../lib/http';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   setCorsHeaders(req, res, { methods: 'GET, DELETE, OPTIONS' });
